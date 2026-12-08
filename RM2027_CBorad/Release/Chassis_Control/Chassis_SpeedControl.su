@@ -1,0 +1,5 @@
+../Chassis_Control/Chassis_SpeedControl.c:9:14:Limit	16	static
+../Chassis_Control/Chassis_SpeedControl.c:18:6:Chassis_SpeedControl_StructInit	12	static
+../Chassis_Control/Chassis_SpeedControl.c:40:6:Chassis_SpeedControl_Init	56	static
+../Chassis_Control/Chassis_SpeedControl.c:63:6:Chassis_SpeedControl_Reset	0	static
+../Chassis_Control/Chassis_SpeedControl.c:81:7:Chassis_SpeedControl_Update	24	static

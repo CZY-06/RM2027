@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>C 板底盘键控</title>
+<style>
+body{font:18px system-ui,sans-serif;max-width:96rem;margin:2rem auto;padding:1rem;color:#162937}
+.layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2rem;align-items:start}
+button{font:inherit;padding:.5rem 1rem}dt{font-weight:bold}dd{margin:0 0 .6rem}
+pre{font:13px/1.5 monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f6f8;padding:1rem;border-radius:.4rem}
+aside{border-left:1px solid #d9e1e6;padding-left:2rem}
+@media(max-width:900px){.layout{grid-template-columns:1fr}aside{border-left:0;padding-left:0}}
+</style>
+<main class="layout">
+<section>
+<h1>C 板底盘键控</h1>
+<button id="connect">连接串口</button>
+<p id="status" role="status">未连接</p>
+<dl><dt>W / S</dt><dd>前进 / 后退</dd><dt>A / D</dt><dd>左移 / 右移</dd><dt>Q / E</dt><dd>左旋 / 右旋</dd></dl>
+<p>方向键控优先于摇杆。松开运动键先停车，摇杆回中后可接管。按住空格禁止两路运动。</p>
+<p>驾驶使用四轮独立 PI 速度闭环，静止起转辅助给定为 900。当前参数按底盘悬空、未安装云台设置。</p>
+<h2>单轮起转测试</h2>
+<button id="single" disabled>右前 ID1 测试 500 ms</button>
+<button id="stop" disabled>停止</button>
+<p>四轮架空、松开方向键后点击。给定由固件 SINGLE_WHEEL_CURRENT 决定，当前源码设为 900，重新烧录后生效。一次点击只测试一次。</p>
+<p>下方保留最近一次已接受的测试结果。count 为次数，id 为电调 ID，given 为电流给定，peakRPM 为转子转速绝对值峰值，peakIFb 为反馈电流绝对值峰值，queued 为提交到 CAN 邮箱的给定帧数。电流均为 C620 原始单位。</p>
+<pre id="singleFeedback">等待单轮测试</pre>
+<h2>板端回传</h2>
+<p>最近 6 行。src=2 表示键盘驾驶，src=3 表示单轮测试。targetRPM 为目标转子转速，rpm 为反馈，start 为起转辅助位图。</p>
+<pre id="feedback">等待串口连接</pre>
+</section>
+<aside>
+<h2>本次测试前 6 行</h2>
+<p id="testCaptureStatus" role="status">点击单轮测试后，保留发送测试指令后的前 6 行板端回传，直到下次测试。</p>
+<pre id="testFeedback">等待单轮测试</pre>
+</aside>
+</main>
+<script>
+const connect = document.querySelector('#connect');
+const display = document.querySelector('#status');
+const testFeedback = document.querySelector('#testFeedback');
+const testCaptureStatus = document.querySelector('#testCaptureStatus');
+const names = {w:'前进',s:'后退',a:'左移',d:'右移',q:'左旋',e:'右旋',x:'释放键控','!':'优先停车'};
+const pressed = new Set();
+let writer, port, busy=false, last='';
+let reader;
+let pendingAction = '';
+let testCapture = null;
+async function readFeedback() {
+  const output = document.querySelector('#feedback');
+  const lines = [];
+  let partial = '';
+  const decoder = new TextDecoder();
+  const activeReader = port.readable.getReader();
+  reader = activeReader;
+  output.textContent = '等待 C 板回传…';
+  try {
+    while (true) {
+      const {value, done} = await activeReader.read();
+      if (done) break;
+      partial += decoder.decode(value, {stream:true});
+      const complete = partial.split('\n');
+      partial = complete.pop().slice(-1024);
+      for (const row of complete) {
+        if (/^(ET08|DT7) online=/.test(row)) {
+          const line = row.trim();
+          lines.push(line);
+          if (testCapture && testCapture.length < 6) {
+            testCapture.push(line);
+            testFeedback.textContent = testCapture.join('\n\n');
+            testCaptureStatus.textContent = testCapture.length === 6
+              ? '已保留 6 行，可直接截图。下次点击单轮测试时重新收集。'
+              : '正在收集 · ' + testCapture.length + ' / 6 行';
+          }
+        }
+        if (/^SINGLE /.test(row)) document.querySelector('#singleFeedback').textContent = row.trim();
+      }
+      if (lines.length > 6) lines.splice(0, lines.length - 6);
+      if (lines.length) output.textContent = lines.join('\n');
+    }
+  } catch (err) {
+    output.textContent += '\n回传中断 · ' + err.message;
+    if (testCapture && testCapture.length < 6) {
+      testCaptureStatus.textContent = '回传中断，已保留 ' + testCapture.length + ' / 6 行 · ' + err.message;
+    }
+  } finally {
+    activeReader.releaseLock();
+    reader = null;
+  }
+}
+function command() {
+  if (pressed.has('!') || pressed.size > 1) return '!';
+  return pressed.size ? [...pressed][0] : 'x';
+}
+function clearKeys() { pressed.clear(); void send(); }
+async function send() {
+  if (!writer || busy) return;
+  const key = pendingAction || command();
+  pendingAction = '';
+  busy = true;
+  try {
+    if (key === '1') {
+      testCapture = [];
+      testFeedback.textContent = '等待测试指令发出后的板端回传…';
+      testCaptureStatus.textContent = '正在收集 · 0 / 6 行';
+    }
+    await writer.write(Uint8Array.of(key.charCodeAt(0)));
+    last=key;
+    display.textContent='串口已发送 · '+(names[key] || '右前单轮测试');
+  } catch (err) {
+    if (key === '1') testCaptureStatus.textContent = '测试指令发送失败 · ' + err.message;
+    pressed.clear(); writer.releaseLock(); writer=null;
+    try { if (reader) await reader.cancel(); await port.close(); } catch {}
+    display.textContent='串口断开 · '+err.message; connect.disabled=false;
+    document.querySelector('#single').disabled=true;
+    document.querySelector('#stop').disabled=true;
+  } finally { busy=false; }
+  const latest = command();
+  if (writer && (pendingAction || (key !== '1' && latest !== last))) void send();
+}
+connect.onclick=async()=>{
+  connect.disabled=true;
+  try {
+    if (!navigator.serial) throw new Error('请使用桌面 Chrome 打开本地页面');
+    port=await navigator.serial.requestPort();
+    await port.open({baudRate:115200,dataBits:8,stopBits:1,parity:'none',flowControl:'none'});
+    writer=port.writable.getWriter(); void readFeedback(); clearKeys();
+    document.querySelector('#single').disabled=false;
+    document.querySelector('#stop').disabled=false;
+  } catch(err) {display.textContent=err.message;connect.disabled=false;}
+};
+document.querySelector('#single').onclick=()=>{
+  if (!writer || pressed.size || pendingAction) return;
+  pendingAction='1';
+  void send();
+};
+document.querySelector('#stop').onclick=()=>{
+  pressed.clear();
+  pendingAction='!';
+  void send();
+};
+window.onkeydown=e=>{
+  if (!writer || e.repeat) return;
+  const k=e.key.toLowerCase();
+  if (k==='enter') { e.preventDefault(); return; }
+  if (k===' ') { e.preventDefault(); pressed.clear(); pressed.add('!'); void send(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) {clearKeys(); return;}
+  if (k in names && k!=='x') { e.preventDefault(); pressed.add(k); void send(); }
+};
+window.onkeyup=e=>{ if(pressed.delete(e.key===' ' ? '!' : e.key.toLowerCase())) void send(); };
+window.onblur=clearKeys;
+document.onvisibilitychange=()=>{if(document.hidden) clearKeys();};
+window.onpagehide=clearKeys;
+setInterval(send,50);
+</script>
+</html>

@@ -1,0 +1,66 @@
+/**
+  * @file    classic_test.h
+  * @brief   C 板 CAN1 四轮底盘台架测试。
+  */
+#ifndef CLASSIC_TEST_H
+#define CLASSIC_TEST_H
+#include "stm32f4xx_hal.h"
+
+#define CLASSIC_REDUCTION       (268.0f / 17.0f)
+#define CLASSIC_WHEEL_RADIUS_M  0.076f
+#define CLASSIC_CENTRE_RADIUS_M 0.250f
+
+typedef struct
+{
+  uint32_t Frames;          /*!< 收到的有效反馈数。 */
+  uint32_t LastTick;        /*!< 最近反馈时间，毫秒。 */
+  uint16_t RotorAngle;      /*!< 转子单圈角度，0 至 8191。 */
+  int16_t RotorRPM;         /*!< 转子转速。 */
+  int16_t CurrentRaw;       /*!< 实际转矩电流原始值。 */
+} Classic_FeedbackTypeDef;
+
+typedef enum
+{
+  CLASSIC_IDLE, CLASSIC_REMOTE, CLASSIC_KEYBOARD, CLASSIC_SINGLE_WHEEL
+} Classic_ControlSource;
+
+typedef struct
+{
+  uint32_t Count;             /*!< 已接受的单轮测试次数，启动下一次时更新结果。 */
+  uint8_t MotorID;            /*!< 最近一次测试的电调 ID。 */
+  int16_t GivenCurrent;       /*!< 最近成功入队的单轮电流给定，C620 原始单位。 */
+  uint32_t PeakRPM;           /*!< 测试期间转子转速的最大绝对值，rpm。 */
+  uint32_t PeakCurrent;       /*!< 测试期间反馈电流的最大绝对值，C620 原始单位。 */
+  uint32_t QueuedFrames;      /*!< 本次成功提交到 CAN 邮箱的电流给定帧数。 */
+} Classic_SingleWheelResultTypeDef;
+
+typedef struct
+{
+  Classic_ControlSource Source;        /*!< 当前输出来源。 */
+  uint8_t RemoteOnline, RemoteArmed;   /*!< 接收状态、是否已回中取得控制资格。 */
+  float ForwardMps, LeftMps, YawRadps; /*!< 当前选中的车体系请求。 */
+  Classic_FeedbackTypeDef Feedback[5]; /*!< 右前、左前、左后、右后、ID5。 */
+  float WheelMps[4];                   /*!< 按电机正方向计算的轮缘速度。 */
+  float TargetRPM[4];                  /*!< 四轮速度 PI 的目标转子转速，rpm。 */
+  uint8_t StartingMask;                /*!< 位 0 至 3 表示对应轮位本周期使用起转辅助。 */
+  uint8_t OnlineMask;                  /*!< 位 0 至 4 分别对应 ID 1 至 5。 */
+  uint8_t ActiveID;                    /*!< 0 待机，1 至 4 单轮测试。 */
+  uint8_t KeyboardKey;                 /*!< 当前键控指令 ASCII，0 表示空闲。 */
+  uint8_t Stopping;                    /*!< 正在发送停止帧。 */
+  int16_t QueuedCurrent[4];            /*!< 最近入队帧的四轮给定，C620 原始单位。 */
+  uint32_t RemoteDisarms;              /*!< 已取得资格后被撤销的次数。 */
+  uint8_t LastDisarm;                  /*!< 位图：1 遥控离线，2 轮反馈，4 周期延迟，8 键盘，16 停车，32 单轮。 */
+  uint32_t TxOK, TxArbitrationLost, TxBusError; /*!< bxCAN 邮箱完成状态累计值。 */
+  uint32_t TxQueued;                   /*!< 成功交给 bxCAN 发送邮箱的帧数。 */
+  uint32_t TxFailed;                   /*!< 邮箱忙或提交失败次数。 */
+  uint32_t Rejected;                   /*!< 无效或未满足启动条件的请求数。 */
+  uint32_t CanESR;                     /*!< bxCAN 错误状态寄存器快照。 */
+  Classic_SingleWheelResultTypeDef SingleTest; /*!< 最近一次单轮测试结果，结束后保留。 */
+} Classic_StatusTypeDef;
+
+extern volatile Classic_StatusTypeDef classic_status;
+extern volatile uint8_t classic_request; /*!< 写 1 至 4 启动一次 500 ms 固定电流测试；255 停止。 */
+
+HAL_StatusTypeDef Classic_TestInit(CAN_HandleTypeDef *can);
+void Classic_TestPoll(void);
+#endif

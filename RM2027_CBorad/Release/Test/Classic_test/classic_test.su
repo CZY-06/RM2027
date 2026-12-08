@@ -1,0 +1,5 @@
+../Test/Classic_test/classic_test.c:95:14:StickFraction	0	static
+../Test/Classic_test/classic_test.c:228:26:SendGroup	56	static
+../Test/Classic_test/classic_test.c:134:19:Classic_TestInit	112	static
+../Test/Classic_test/classic_test.c:184:6:HAL_CAN_RxFifo0MsgPendingCallback	56	static
+../Test/Classic_test/classic_test.c:258:6:Classic_TestPoll	216	static,ignoring_inline_asm

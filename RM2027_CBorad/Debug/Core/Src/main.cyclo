@@ -1,0 +1,4 @@
+../Core/Src/main.c:65:13:PollSerialDiagnostics	15
+../Core/Src/main.c:133:5:main	3
+../Core/Src/main.c:193:6:SystemClock_Config	3
+../Core/Src/main.c:242:6:Error_Handler	1
