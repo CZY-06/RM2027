@@ -31,7 +31,7 @@ Test/Classic_test/classic_test.o: ../Test/Classic_test/classic_test.c \
  ../Wheel_kinematics/WheelKinematics.h \
  ../RC_Control_Computation/RC_Control.h ../RC_Control_Computation/DT7.h \
  ../RC_Control_Computation/ET08.h \
- ../Chassis_Control/Chassis_SpeedControl.h
+ ../Chassis_Control/Chassis_SpeedControl.h ../PID/PID.h
 ../Test/Classic_test/classic_test.h:
 ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal.h:
 ../Core/Inc/stm32f4xx_hal_conf.h:
@@ -67,3 +67,4 @@ Test/Classic_test/classic_test.o: ../Test/Classic_test/classic_test.c \
 ../RC_Control_Computation/DT7.h:
 ../RC_Control_Computation/ET08.h:
 ../Chassis_Control/Chassis_SpeedControl.h:
+../PID/PID.h:

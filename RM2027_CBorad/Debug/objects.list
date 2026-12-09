@@ -32,6 +32,7 @@
 "./Motor_Drivers/Emm-ZDT_x42S_V2_Driver.o"
 "./Motor_Drivers/GM6020_Driver.o"
 "./Motor_Drivers/X-ZDT_x42S_V2_Driver.o"
+"./PID/PID.o"
 "./RC_Control_Computation/DT7.o"
 "./RC_Control_Computation/ET08.o"
 "./RC_Control_Computation/RC_Control.o"

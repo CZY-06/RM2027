@@ -27,6 +27,7 @@ Core/Src \
 Core/Startup \
 Drivers/STM32F4xx_HAL_Driver/Src \
 Motor_Drivers \
+PID \
 RC_Control_Computation \
 Test/Classic_test \
 Wheel_kinematics \

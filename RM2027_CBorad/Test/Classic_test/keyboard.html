@@ -16,8 +16,9 @@ aside{border-left:1px solid #d9e1e6;padding-left:2rem}
 <button id="connect">连接串口</button>
 <p id="status" role="status">未连接</p>
 <dl><dt>W / S</dt><dd>前进 / 后退</dd><dt>A / D</dt><dd>左移 / 右移</dd><dt>Q / E</dt><dd>左旋 / 右旋</dd></dl>
-<p>方向键控优先于摇杆。松开运动键先停车，摇杆回中后可接管。按住空格禁止两路运动。</p>
-<p>驾驶使用四轮独立 PI 速度闭环，静止起转辅助给定为 900。当前参数按底盘悬空、未安装云台设置。</p>
+<p>按住一个运动键，四轮持续运行。松开运动键先停车，摇杆回中后可接管。方向键控优先于摇杆，按住空格禁止两路运动。</p>
+<p>当前固件平移请求为 1.00 m/s，旋转请求为 3.00 rad/s，遥控器满杆使用相同速度。速度由固件中的 TARGET_MPS 和 TARGET_YAW_RADPS 设置，重新编译烧录后生效。</p>
+<p>驾驶从第一周期使用四轮独立 PI 速度闭环，Kp=8、Ki=10，每轮电流给定限幅 ±10000，积分项限幅 ±3000。当前参数按底盘悬空、未安装云台设置。</p>
 <h2>单轮起转测试</h2>
 <button id="single" disabled>右前 ID1 测试 500 ms</button>
 <button id="stop" disabled>停止</button>
@@ -25,7 +26,7 @@ aside{border-left:1px solid #d9e1e6;padding-left:2rem}
 <p>下方保留最近一次已接受的测试结果。count 为次数，id 为电调 ID，given 为电流给定，peakRPM 为转子转速绝对值峰值，peakIFb 为反馈电流绝对值峰值，queued 为提交到 CAN 邮箱的给定帧数。电流均为 C620 原始单位。</p>
 <pre id="singleFeedback">等待单轮测试</pre>
 <h2>板端回传</h2>
-<p>最近 6 行。src=2 表示键盘驾驶，src=3 表示单轮测试。targetRPM 为目标转子转速，rpm 为反馈，start 为起转辅助位图。</p>
+<p>最近 6 行。src=2 表示键盘驾驶，src=3 表示单轮测试。targetRPM 为目标转子转速，rpm 为反馈。</p>
 <pre id="feedback">等待串口连接</pre>
 </section>
 <aside>

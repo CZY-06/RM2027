@@ -8,12 +8,22 @@
 #include "RC_Control.h"
 #include "Chassis_SpeedControl.h"
 #include <math.h>
+#include <string.h>
 
 #define CONTROL_MS      10U
 #define MAX_AGE_MS      50U
-#define RUN_MS         500U
-#define TARGET_MPS       0.08f
+#define RUN_MS         500U     /* 单轮诊断持续时间，四轮驾驶按持续输入运行。 */
+#define TARGET_MPS       1.00f  /* 键盘平移速度及遥控器满杆平移速度，m/s。 */
+#define TARGET_YAW_RADPS 3.00f  /* 键盘旋转速度及遥控器满杆旋转速度，rad/s。 */
+#define STICK_DEADBAND    60    /* 覆盖当前 ET08 摇杆中位偏差，原始中心化单位。 */
 #define SINGLE_WHEEL_CURRENT 900.0f  /* 保留的单轮诊断给定，正式驾驶使用独立速度 PI。 */
+
+#define VOFA_CHANNEL_COUNT 14U
+#define VOFA_SAMPLE_MS     10U
+#define VOFA_MOTOR_INDEX    0U  /* 0 右前，1 左前，2 左后，3 右后。 */
+
+_Static_assert(sizeof(float) == 4U, "JustFloat requires 32-bit float");
+_Static_assert(VOFA_MOTOR_INDEX < 4U, "Invalid wheel index");
 
 volatile Classic_StatusTypeDef classic_status;
 volatile uint8_t classic_request;
@@ -43,8 +53,11 @@ static void PollKeyboard(void)
     return;
   }
   uint8_t key = (uint8_t)USART1->DR;
+  classic_status.KeyboardRxCount++;
+  classic_status.KeyboardLastRx = key;
   if (status & (USART_SR_ORE | USART_SR_FE | USART_SR_NE))
   {
+    classic_status.KeyboardRxErrors++;
     serialKey = 0U;
     waitForRelease = 1U;
     return;
@@ -85,19 +98,19 @@ static ChassisVelocity_TypeDef KeyboardVelocity(uint8_t key)
     case 's': velocity.ForwardMps = -TARGET_MPS; break;
     case 'a': velocity.LeftMps = TARGET_MPS; break;
     case 'd': velocity.LeftMps = -TARGET_MPS; break;
-    case 'q': velocity.YawRadps = 0.32f; break;
-    case 'e': velocity.YawRadps = -0.32f; break;
+    case 'q': velocity.YawRadps = TARGET_YAW_RADPS; break;
+    case 'e': velocity.YawRadps = -TARGET_YAW_RADPS; break;
   }
   return velocity;
 }
 
-/* 原始中心化值在 ±40 内归零，剩余行程线性映射到 [-1, 1]。 */
+/* 原始中心化值在死区内归零，剩余行程线性映射到 [-1, 1]。 */
 static float StickFraction(int16_t raw)
 {
   int magnitude = raw < 0 ? -(int)raw : raw;
-  if (magnitude <= 40) return 0.0f;
+  if (magnitude <= STICK_DEADBAND) return 0.0f;
   if (magnitude > 660) magnitude = 660;
-  float fraction = (magnitude - 40) / 620.0f;
+  float fraction = (float)(magnitude - STICK_DEADBAND) / (660 - STICK_DEADBAND);
   return raw < 0 ? -fraction : fraction;
 }
 
@@ -112,10 +125,10 @@ static ChassisVelocity_TypeDef RemoteVelocity(const RC_StateTypeDef *rc)
   }
   else
   {
-    /* RF206S 沿用旧队配置：CH3 前推为负。实车调试时确认三轴极性。 */
-    forward = -StickFraction(rc->Input.ET08.LeftY);
-    left = -StickFraction(rc->Input.ET08.LeftX);
-    yaw = -StickFraction(rc->Input.ET08.RightX);
+    /* RF206S：三轴方向按当前 ET08 实车反馈映射为底盘请求。 */
+    forward = StickFraction(rc->Input.ET08.LeftY);
+    left = StickFraction(rc->Input.ET08.LeftX);
+    yaw = StickFraction(rc->Input.ET08.RightX);
   }
   float norm = sqrtf(forward * forward + left * left);
   if (norm > 1.0f)
@@ -123,7 +136,7 @@ static ChassisVelocity_TypeDef RemoteVelocity(const RC_StateTypeDef *rc)
     forward /= norm;
     left /= norm;
   }
-  return (ChassisVelocity_TypeDef){forward * TARGET_MPS, left * TARGET_MPS, yaw * 0.32f};
+  return (ChassisVelocity_TypeDef){forward * TARGET_MPS, left * TARGET_MPS, yaw * TARGET_YAW_RADPS};
 }
 
 /**
@@ -320,6 +333,7 @@ void Classic_TestPoll(void)
     waitForRelease = 1U;
   }
   classic_status.KeyboardKey = serialKey;
+  classic_status.KeyboardWaitingForRelease = waitForRelease;
   if (halt || serialKey || now - startTick >= RUN_MS)
   {
     classic_status.ActiveID = 0U;
@@ -346,7 +360,8 @@ void Classic_TestPoll(void)
   classic_status.RemoteOnline = rcOnline;
   ChassisVelocity_TypeDef velocity = {0};
   Classic_ControlSource source = CLASSIC_IDLE;
-  if (halt || !rcOnline || serialKey || classic_status.Stopping ||
+  /* 正常回中停车保留遥控资格，允许快速跨过中位后继续响应。 */
+  if (halt || !rcOnline || serialKey ||
       classic_status.ActiveID || previous == CLASSIC_KEYBOARD || previous == CLASSIC_SINGLE_WHEEL)
   {
     if (classic_status.RemoteArmed)
@@ -356,7 +371,7 @@ void Classic_TestPoll(void)
           ((online & 0x0FU) != 0x0FU ? 2U : 0U) |
           (elapsed > MAX_AGE_MS ? 4U : 0U) |
           ((keyboardStop || serialKey || previous == CLASSIC_KEYBOARD) ? 8U : 0U) |
-          ((classic_status.Stopping || request == 255U) ? 16U : 0U) |
+          (request == 255U ? 16U : 0U) |
           ((classic_status.ActiveID || previous == CLASSIC_SINGLE_WHEEL) ? 32U : 0U);
     }
     classic_status.RemoteArmed = 0U;
@@ -395,7 +410,6 @@ void Classic_TestPoll(void)
   classic_status.LeftMps = velocity.LeftMps;
   classic_status.YawRadps = velocity.YawRadps;
 
-  classic_status.StartingMask = 0U;
   for (uint8_t i = 0U; i < 4U; i++)
   {
     classic_status.TargetRPM[i] = 0.0f;
@@ -461,7 +475,6 @@ void Classic_TestPoll(void)
         float targetRPM = mps / metresPerRotorRPM;
         classic_status.TargetRPM[i] = targetRPM;
         given = Chassis_SpeedControl_Update(&speedControllers[i], targetRPM, rpm[i], elapsed * 0.001f);
-        if (speedControllers[i].Starting) classic_status.StartingMask |= 1U << i;
       }
       else
       {
@@ -486,10 +499,77 @@ void Classic_TestPoll(void)
         Chassis_SpeedControl_Reset(&speedControllers[i]);
       }
     }
-    else if (!group)
+    else if (group)
+    {
+      /* 回传最终提交的整数给定，后续功率分配也在此处接入外部抗饱和。 */
+      for (uint8_t i = 0U; i < 4U; i++)
+      {
+        (void)Chassis_SpeedControl_ApplyOutputFeedback(&speedControllers[i], current[i],
+                                                     elapsed * 0.001f);
+      }
+    }
+    else
     {
       classic_status.SingleTest.GivenCurrent = current[classic_status.ActiveID - 1U];
       classic_status.SingleTest.QueuedFrames++;
     }
   }
+}
+
+/**
+  * @brief  在主循环中发送所选轮位的 JustFloat 波形。
+  * @note   USART1 TX 由本函数负责，采样间隔为 10 ms。
+  */
+void Classic_VofaPoll(void)
+{
+  static uint8_t frame[VOFA_CHANNEL_COUNT * sizeof(float) + 4U];
+  static size_t position = sizeof(frame);
+  static uint32_t lastSampleTick;
+  static uint32_t sampleNumber;
+
+  if (testCAN == NULL)
+  {
+    return;
+  }
+
+  if (position < sizeof(frame))
+  {
+    if ((USART1->SR & USART_SR_TXE) != 0U)
+    {
+      USART1->DR = frame[position++];
+    }
+    return;
+  }
+
+  uint32_t now = HAL_GetTick();
+  if (now - lastSampleTick < VOFA_SAMPLE_MS)
+  {
+    return;
+  }
+  lastSampleTick = now;
+
+  const unsigned index = VOFA_MOTOR_INDEX;
+  float channel[VOFA_CHANNEL_COUNT];
+  uint32_t mask = __get_PRIMASK();
+  __disable_irq();
+  channel[0] = (float)now * 0.001f;
+  channel[1] = classic_status.TargetRPM[index];
+  channel[2] = classic_status.Feedback[index].RotorRPM;
+  channel[3] = channel[1] - channel[2];
+  channel[4] = speedControllers[index].PID.Proportional;
+  channel[5] = speedControllers[index].PID.Integral;
+  channel[6] = speedControllers[index].PID.Derivative;
+  channel[7] = speedControllers[index].PID.Output;
+  channel[8] = classic_status.QueuedCurrent[index];
+  channel[9] = classic_status.Feedback[index].CurrentRaw;
+  channel[10] = (float)classic_status.Source;
+  channel[11] = (float)classic_status.OnlineMask;
+  channel[12] = (float)classic_status.Stopping;
+  channel[13] = (float)sampleNumber++;
+  __set_PRIMASK(mask);
+
+  memcpy(frame, channel, sizeof(channel));
+  const uint8_t tail[4] = {0x00U, 0x00U, 0x80U, 0x7FU};
+  memcpy(frame + sizeof(channel), tail, sizeof(tail));
+  position = 0U;
 }

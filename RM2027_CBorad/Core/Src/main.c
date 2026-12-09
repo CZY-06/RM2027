@@ -61,6 +61,7 @@ void SystemClock_Config(void);
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
 
+#if !CLASSIC_VOFA_ENABLED
 /* Emit a 2 Hz snapshot over the keyboard UART. Feed TX without blocking control. */
 static void PollSerialDiagnostics(void)
 {
@@ -83,22 +84,26 @@ static void PollSerialDiagnostics(void)
   int count = snprintf(line, sizeof(line),
       "%s online=%u good=%lu bad=%lu uartErr=%lu lost=%lu fs=%u "
       "LX=%d LY=%d RX=%d CAN=0x%02X armed=%u src=%u vx_mm_s=%d "
+      "key=%u rxKey=%u keyWait=%u stop=%u keyRx=%lu keyErr=%lu "
       "age_ms=%lu disarm=%lu why=0x%02X queued=%lu txFail=%lu "
-      "txOK=%lu arbLost=%lu busErr=%lu targetRPM=[%d,%d,%d,%d] start=0x%02X "
+      "txOK=%lu arbLost=%lu busErr=%lu targetRPM=[%d,%d,%d,%d] "
       "cmd=[%d,%d,%d,%d] rpm=[%d,%d,%d,%d] iFb=[%d,%d,%d,%d]\r\n",
       rc.Protocol == RC_ET08 ? "ET08" : "DT7", (unsigned)online,
       (unsigned long)rc.GoodFrames, (unsigned long)rc.BadFrames,
       (unsigned long)rc.UartErrors, (unsigned long)rc.LostFrames,
       (unsigned)rc.Failsafe, lx, ly, rx, (unsigned)classic_status.OnlineMask,
       (unsigned)classic_status.RemoteArmed, (unsigned)classic_status.Source,
-      (int)(classic_status.ForwardMps * 1000.0f), (unsigned long)(HAL_GetTick() - rc.LastGoodTick),
+      (int)(classic_status.ForwardMps * 1000.0f),
+      (unsigned)classic_status.KeyboardKey, (unsigned)classic_status.KeyboardLastRx,
+      (unsigned)classic_status.KeyboardWaitingForRelease, (unsigned)classic_status.Stopping,
+      (unsigned long)classic_status.KeyboardRxCount, (unsigned long)classic_status.KeyboardRxErrors,
+      (unsigned long)(HAL_GetTick() - rc.LastGoodTick),
       (unsigned long)classic_status.RemoteDisarms, (unsigned)classic_status.LastDisarm,
       (unsigned long)classic_status.TxQueued, (unsigned long)classic_status.TxFailed,
       (unsigned long)classic_status.TxOK, (unsigned long)classic_status.TxArbitrationLost,
       (unsigned long)classic_status.TxBusError,
       (int)classic_status.TargetRPM[0], (int)classic_status.TargetRPM[1],
       (int)classic_status.TargetRPM[2], (int)classic_status.TargetRPM[3],
-      (unsigned)classic_status.StartingMask,
       classic_status.QueuedCurrent[0], classic_status.QueuedCurrent[1],
       classic_status.QueuedCurrent[2], classic_status.QueuedCurrent[3],
       classic_status.Feedback[0].RotorRPM, classic_status.Feedback[1].RotorRPM,
@@ -122,6 +127,7 @@ static void PollSerialDiagnostics(void)
   pos = 0U;
   length = count > 0 && (unsigned)count < sizeof(line) ? (unsigned)count : 0U;
 }
+#endif
 
 
 /* USER CODE END 0 */
@@ -164,6 +170,7 @@ int main(void)
   RC_StructInit(&remote);
   remote.UART = &huart3;
   remote.Protocol = RC_ET08;  /* 天地飞 ET08 + RF206S 选 RC_ET08。 */
+  remote.TimeoutMs = 200U;    /* 允许短暂好帧间隔，连续 200 ms 无有效输入时停车。 */
   if (RC_Init(&remote) != HAL_OK) Error_Handler();
   if (Classic_TestInit(&hcan1) != HAL_OK)
   {
@@ -181,7 +188,11 @@ int main(void)
     /* USER CODE BEGIN 3 */
     RC_Poll();
     Classic_TestPoll();
+#if CLASSIC_VOFA_ENABLED
+    Classic_VofaPoll();
+#else
     PollSerialDiagnostics();
+#endif
   }
   /* USER CODE END 3 */
 }

@@ -10,6 +10,10 @@
 #define CLASSIC_WHEEL_RADIUS_M  0.076f
 #define CLASSIC_CENTRE_RADIUS_M 0.250f
 
+#ifndef CLASSIC_VOFA_ENABLED
+#define CLASSIC_VOFA_ENABLED 1U  /* 1 输出 JustFloat 波形，0 输出原串口状态文本。 */
+#endif
+
 typedef struct
 {
   uint32_t Frames;          /*!< 收到的有效反馈数。 */
@@ -42,14 +46,17 @@ typedef struct
   Classic_FeedbackTypeDef Feedback[5]; /*!< 右前、左前、左后、右后、ID5。 */
   float WheelMps[4];                   /*!< 按电机正方向计算的轮缘速度。 */
   float TargetRPM[4];                  /*!< 四轮速度 PI 的目标转子转速，rpm。 */
-  uint8_t StartingMask;                /*!< 位 0 至 3 表示对应轮位本周期使用起转辅助。 */
   uint8_t OnlineMask;                  /*!< 位 0 至 4 分别对应 ID 1 至 5。 */
   uint8_t ActiveID;                    /*!< 0 待机，1 至 4 单轮测试。 */
   uint8_t KeyboardKey;                 /*!< 当前键控指令 ASCII，0 表示空闲。 */
+  uint8_t KeyboardLastRx;              /*!< 最近读取的串口字节 ASCII，包括释放和急停。 */
+  uint8_t KeyboardWaitingForRelease;   /*!< 1 表示需要先收到释放字节 x。 */
+  uint32_t KeyboardRxCount;            /*!< 键盘串口累计读取字节数，包括错误字节。 */
+  uint32_t KeyboardRxErrors;           /*!< 键盘串口溢出、帧格式或噪声错误次数。 */
   uint8_t Stopping;                    /*!< 正在发送停止帧。 */
   int16_t QueuedCurrent[4];            /*!< 最近入队帧的四轮给定，C620 原始单位。 */
   uint32_t RemoteDisarms;              /*!< 已取得资格后被撤销的次数。 */
-  uint8_t LastDisarm;                  /*!< 位图：1 遥控离线，2 轮反馈，4 周期延迟，8 键盘，16 停车，32 单轮。 */
+  uint8_t LastDisarm;                  /*!< 位图：1 遥控离线，2 轮反馈，4 周期延迟，8 键盘，16 停止请求，32 单轮。 */
   uint32_t TxOK, TxArbitrationLost, TxBusError; /*!< bxCAN 邮箱完成状态累计值。 */
   uint32_t TxQueued;                   /*!< 成功交给 bxCAN 发送邮箱的帧数。 */
   uint32_t TxFailed;                   /*!< 邮箱忙或提交失败次数。 */
@@ -63,4 +70,5 @@ extern volatile uint8_t classic_request; /*!< 写 1 至 4 启动一次 500 ms �
 
 HAL_StatusTypeDef Classic_TestInit(CAN_HandleTypeDef *can);
 void Classic_TestPoll(void);
+void Classic_VofaPoll(void);
 #endif
