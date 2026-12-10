@@ -66,8 +66,8 @@ all: main-build
 main-build: RM2027_CBorad.elf secondary-outputs
 
 # Tool invocations
-RM2027_CBorad.elf RM2027_CBorad.map: $(OBJS) $(USER_OBJS) ../STM32F407IGHX_FLASH.ld makefile objects.list $(OPTIONAL_TOOL_DEPS)
-	arm-none-eabi-gcc -o "RM2027_CBorad.elf" @"objects.list" $(USER_OBJS) $(LIBS) -mcpu=cortex-m4 -T"../STM32F407IGHX_FLASH.ld" --specs=nosys.specs -Wl,-Map="RM2027_CBorad.map" -Wl,--gc-sections -static --specs=nano.specs -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb -Wl,--start-group -lc -lm -Wl,--end-group
+RM2027_CBorad.elf RM2027_CBorad.map: $(OBJS) $(USER_OBJS) /home/czy/STM32CubeIDE/workspace_1.19.0/RM2027_CBorad/STM32F407IGHX_FLASH.ld makefile objects.list $(OPTIONAL_TOOL_DEPS)
+	arm-none-eabi-gcc -o "RM2027_CBorad.elf" @"objects.list" $(USER_OBJS) $(LIBS) -mcpu=cortex-m4 -T"/home/czy/STM32CubeIDE/workspace_1.19.0/RM2027_CBorad/STM32F407IGHX_FLASH.ld" --specs=nosys.specs -Wl,-Map="RM2027_CBorad.map" -Wl,--gc-sections -static --specs=nano.specs -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb -Wl,--start-group -lc -lm -Wl,--end-group
 	@echo 'Finished building target: $@'
 	@echo ' '
 
