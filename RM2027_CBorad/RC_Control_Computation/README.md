@@ -102,7 +102,7 @@ bool App_ReadLeftStick(int16_t *x, int16_t *y)
 
 ## 6. C 板底盘联调：摇杆、键盘和控制权
 
-当前固件只对 CAN1 的四台 C620 发送底盘组帧。USART3 读取遥控器；打开 [键盘页面](../Test/Classic_test/keyboard.html) 后，USART1 接收电脑端的键。当前固件选用 ET08；改用 DT7 时在 main.c 选择 RC_DT7 并编译烧录。无需改 CubeMX 外设参数。
+当前固件通过 CAN2 对四台 C620 发送底盘组帧，CAN1 留给双 C 板之间通信。USART3 读取遥控器；打开 [键盘页面](../Test/Classic_test/keyboard.html) 后，USART1 接收电脑端的键。当前固件选用 ET08；改用 DT7 时在 main.c 选择 RC_DT7 并编译烧录。无需改 CubeMX 外设参数。
 
 USART1 当前默认输出 JustFloat 波形，可用 VOFA+ 观察，同时用 ET08 操作底盘。查看网页文本回传时，将 `classic_test.h` 中的 `CLASSIC_VOFA_ENABLED` 改为 0 后编译烧录。配置与通道表见 [VOFA+ 调参指南](../PID/VOFA+波形观察与PID调参指南.md)。
 

@@ -1,6 +1,6 @@
 /**
   * @file    classic_test.c
-  * @brief   CAN1 四轮速度闭环与遥控、键盘控制仲裁。
+  * @brief   CAN2 四轮速度闭环与遥控、键盘控制仲裁。
   */
 #include "classic_test.h"
 #include "3508_Driver.h"
@@ -141,7 +141,7 @@ static ChassisVelocity_TypeDef RemoteVelocity(const RC_StateTypeDef *rc)
 
 /**
   * @brief  建立 ID 1 至 4 的底盘实例并监听标准数据帧 0x201 至 0x205。
-  * @param  can 已执行 MX_CAN1_Init 的 CAN1 句柄。
+  * @param  can 已执行 MX_CAN2_Init 的 CAN2 句柄。
   * @retval HAL_OK 初始化完成，其他值表示配置失败。
   */
 HAL_StatusTypeDef Classic_TestInit(CAN_HandleTypeDef *can)
@@ -168,6 +168,7 @@ HAL_StatusTypeDef Classic_TestInit(CAN_HandleTypeDef *can)
   f.FilterMode = CAN_FILTERMODE_IDLIST;
   f.FilterFIFOAssignment = CAN_FILTER_FIFO0;
   f.FilterActivation = ENABLE;
+  f.FilterBank = 14U;
   f.SlaveStartFilterBank = 14U;
   f.FilterIdHigh = wheels[0].FeedbackID << 5;
   f.FilterIdLow = wheels[1].FeedbackID << 5;
@@ -177,7 +178,7 @@ HAL_StatusTypeDef Classic_TestInit(CAN_HandleTypeDef *can)
   {
     return HAL_ERROR;
   }
-  f.FilterBank = 1U;
+  f.FilterBank = 15U;
   f.FilterIdHigh = f.FilterIdLow = f.FilterMaskIdHigh = f.FilterMaskIdLow = 0x205U << 5;
   if (HAL_CAN_ConfigFilter(can, &f) != HAL_OK || HAL_CAN_Start(can) != HAL_OK)
   {
@@ -221,7 +222,7 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *can)
   }
 }
 
-/* 当前 CAN1 仅由本测试发送。邮箱复用之前读取完成位，不清除停车流程使用的 TXOK。 */
+/* 当前 CAN2 仅由本测试发送。邮箱复用之前读取完成位，不清除停车流程使用的 TXOK。 */
 static void ObserveTxResults(void)
 {
   uint32_t tsr = testCAN->Instance->TSR;

@@ -1,6 +1,6 @@
 /**
   * @file    classic_test.h
-  * @brief   C 板 CAN1 四轮底盘台架测试。
+  * @brief   C 板 CAN2 四轮底盘台架测试。
   */
 #ifndef CLASSIC_TEST_H
 #define CLASSIC_TEST_H

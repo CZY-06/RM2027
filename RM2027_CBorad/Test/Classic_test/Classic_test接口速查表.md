@@ -2,7 +2,7 @@
 
 | 接口 | 参数意义 | 用途 |
 | --- | --- | --- |
-| `Classic_TestInit(&can)` | 已初始化的 CAN 外设句柄 | 初始化 ID1～4 底盘电机、反馈过滤和 CAN 接收；返回 HAL 状态 |
+| `Classic_TestInit(&hcan2)` | 已初始化的 CAN2 句柄 | 初始化 ID1～4 底盘电机、CAN2 过滤器 bank 14/15 和反馈接收；返回 HAL 状态 |
 | `Classic_TestPoll()` | 无参数 | 主循环调用，处理键盘/遥控仲裁、运动解算、四轮速度环和 CAN 输出 |
 | `Classic_VofaPoll()` | 无参数 | 主循环调用，发送所选轮位 JustFloat 波形 |
 | `classic_status` | 只读运行状态 | 查看控制来源、反馈、目标、CAN 和键盘诊断 |

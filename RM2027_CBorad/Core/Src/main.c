@@ -177,7 +177,7 @@ int main(void)
   RC_InitStructure.Protocol = RC_ET08;  /* 天地飞 ET08 + RF206S 选 RC_ET08。 */
   RC_InitStructure.TimeoutMs = 200U;    /* 允许短暂好帧间隔，连续 200 ms 无有效输入时停车。 */
   if (RC_Init(&RC_InitStructure) != HAL_OK) Error_Handler();
-  if (Classic_TestInit(&hcan1) != HAL_OK)
+  if (Classic_TestInit(&hcan2) != HAL_OK)
   {
     Error_Handler();
   }
