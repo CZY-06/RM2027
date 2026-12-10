@@ -3,6 +3,7 @@
   * @brief   CAN2 四轮速度闭环与遥控、键盘控制仲裁。
   */
 #include "classic_test.h"
+#include "Board_Config.h"
 #include "3508_Driver.h"
 #include "OmniWheel.h"
 #include "RC_Control.h"
@@ -195,6 +196,7 @@ HAL_StatusTypeDef Classic_TestInit(CAN_HandleTypeDef *can)
 }
 
 /** @brief 将 FIFO0 中的转子反馈按电调 ID 保存。 */
+#if RM2027_BOARD_ROLE == RM2027_ROLE_LOWER
 void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *can)
 {
   CAN_RxHeaderTypeDef h;
@@ -221,6 +223,7 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *can)
     }
   }
 }
+#endif
 
 /* 当前 CAN2 仅由本测试发送。邮箱复用之前读取完成位，不清除停车流程使用的 TXOK。 */
 static void ObserveTxResults(void)

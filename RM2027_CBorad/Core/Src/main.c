@@ -29,6 +29,8 @@
 /* USER CODE BEGIN Includes */
 #include "RC_Control.h"
 #include "classic_test.h"
+#include "Board_Config.h"
+#include "gimbal_test.h"
 #include <stdio.h>
 
 /* USER CODE END Includes */
@@ -171,6 +173,7 @@ int main(void)
   MX_TIM10_Init();
   MX_CAN2_Init();
   /* USER CODE BEGIN 2 */
+#if RM2027_BOARD_ROLE == RM2027_ROLE_LOWER
   RC_InitTypeDef RC_InitStructure;
   RC_StructInit(&RC_InitStructure);
   RC_InitStructure.UART = &huart3;
@@ -181,6 +184,12 @@ int main(void)
   {
     Error_Handler();
   }
+#else
+  if (Gimbal_TestInit(&hcan2, &huart1) != HAL_OK)
+  {
+    Error_Handler();
+  }
+#endif
 
   /* USER CODE END 2 */
 
@@ -191,12 +200,16 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+#if RM2027_BOARD_ROLE == RM2027_ROLE_LOWER
     RC_Poll();
     Classic_TestPoll();
 #if CLASSIC_VOFA_ENABLED
     Classic_VofaPoll();
 #else
     PollSerialDiagnostics();
+#endif
+#else
+    Gimbal_TestPoll();
 #endif
   }
   /* USER CODE END 3 */
