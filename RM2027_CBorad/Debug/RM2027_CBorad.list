@@ -41,13 +41,13 @@ Idx Name          Size      VMA       LMA       File off  Algn
                   CONTENTS, READONLY, DEBUGGING, OCTETS
  18 .debug_line   0000f29b  00000000  00000000  0003db0d  2**0
                   CONTENTS, READONLY, DEBUGGING, OCTETS
- 19 .debug_str    000c6c1f  00000000  00000000  0004cda8  2**0
+ 19 .debug_str    000c6c6f  00000000  00000000  0004cda8  2**0
                   CONTENTS, READONLY, DEBUGGING, OCTETS
- 20 .comment      00000043  00000000  00000000  001139c7  2**0
+ 20 .comment      00000043  00000000  00000000  00113a17  2**0
                   CONTENTS, READONLY
- 21 .debug_frame  00002af8  00000000  00000000  00113a0c  2**2
+ 21 .debug_frame  00002af8  00000000  00000000  00113a5c  2**2
                   CONTENTS, READONLY, DEBUGGING, OCTETS
- 22 .debug_line_str 00000050  00000000  00000000  00116504  2**0
+ 22 .debug_line_str 00000050  00000000  00000000  00116554  2**0
                   CONTENTS, READONLY, DEBUGGING, OCTETS
 
 Disassembly of section .text:
@@ -1151,21 +1151,21 @@ int main(void)
   MX_USART3_UART_Init();
  8000a52:	f000 f949 	bl	8000ce8 <MX_USART3_UART_Init>
   /* USER CODE BEGIN 2 */
-  RC_InitTypeDef remote;
-  RC_StructInit(&remote);
+  RC_InitTypeDef RC_InitStructure;
+  RC_StructInit(&RC_InitStructure);
  8000a56:	1d3b      	adds	r3, r7, #4
  8000a58:	4618      	mov	r0, r3
  8000a5a:	f004 fe41 	bl	80056e0 <RC_StructInit>
-  remote.UART = &huart3;
+  RC_InitStructure.UART = &huart3;
  8000a5e:	4b0f      	ldr	r3, [pc, #60]	@ (8000a9c <main+0x68>)
  8000a60:	607b      	str	r3, [r7, #4]
-  remote.Protocol = RC_ET08;  /* 天地飞 ET08 + RF206S 选 RC_ET08。 */
+  RC_InitStructure.Protocol = RC_ET08;  /* 天地飞 ET08 + RF206S 选 RC_ET08。 */
  8000a62:	2301      	movs	r3, #1
  8000a64:	723b      	strb	r3, [r7, #8]
-  remote.TimeoutMs = 200U;    /* 允许短暂好帧间隔，连续 200 ms 无有效输入时停车。 */
+  RC_InitStructure.TimeoutMs = 200U;    /* 允许短暂好帧间隔，连续 200 ms 无有效输入时停车。 */
  8000a66:	23c8      	movs	r3, #200	@ 0xc8
  8000a68:	60fb      	str	r3, [r7, #12]
-  if (RC_Init(&remote) != HAL_OK) Error_Handler();
+  if (RC_Init(&RC_InitStructure) != HAL_OK) Error_Handler();
  8000a6a:	1d3b      	adds	r3, r7, #4
  8000a6c:	4618      	mov	r0, r3
  8000a6e:	f004 fe4d 	bl	800570c <RC_Init>
@@ -12461,7 +12461,7 @@ void PID_Reset(PID_HandleTypeDef *handle)
   {
     return;
   }
-  PID_InitTypeDef init = handle->Init;
+  PID_InitTypeDef PID_InitStructure = handle->Init;
  8004b62:	687b      	ldr	r3, [r7, #4]
  8004b64:	f107 0474 	add.w	r4, r7, #116	@ 0x74
  8004b68:	461d      	mov	r5, r3
@@ -12473,7 +12473,7 @@ void PID_Reset(PID_HandleTypeDef *handle)
  8004b74:	c40f      	stmia	r4!, {r0, r1, r2, r3}
  8004b76:	682b      	ldr	r3, [r5, #0]
  8004b78:	6023      	str	r3, [r4, #0]
-  *handle = (PID_HandleTypeDef){.Init = init};
+  *handle = (PID_HandleTypeDef){.Init = PID_InitStructure};
  8004b7a:	687b      	ldr	r3, [r7, #4]
  8004b7c:	4618      	mov	r0, r3
  8004b7e:	2368      	movs	r3, #104	@ 0x68
@@ -14895,8 +14895,8 @@ HAL_StatusTypeDef Classic_TestInit(CAN_HandleTypeDef *can)
  8005e52:	2301      	movs	r3, #1
  8005e54:	e099      	b.n	8005f8a <Classic_TestInit+0x14e>
   }
-  Chassis_SpeedControl_InitTypeDef speedInit;
-  Chassis_SpeedControl_StructInit(&speedInit);
+  Chassis_SpeedControl_InitTypeDef Chassis_SpeedControl_InitStructure;
+  Chassis_SpeedControl_StructInit(&Chassis_SpeedControl_InitStructure);
  8005e56:	f107 033c 	add.w	r3, r7, #60	@ 0x3c
  8005e5a:	4618      	mov	r0, r3
  8005e5c:	f7fa fb4a 	bl	80004f4 <Chassis_SpeedControl_StructInit>
@@ -14905,14 +14905,14 @@ HAL_StatusTypeDef Classic_TestInit(CAN_HandleTypeDef *can)
  8005e62:	f887 3077 	strb.w	r3, [r7, #119]	@ 0x77
  8005e66:	e031      	b.n	8005ecc <Classic_TestInit+0x90>
   {
-    M3508_InitTypeDef init = {.CAN = can, .MotorID = i + 1U};
+    M3508_InitTypeDef M3508_InitStructure = {.CAN = can, .MotorID = i + 1U};
  8005e68:	687b      	ldr	r3, [r7, #4]
  8005e6a:	60fb      	str	r3, [r7, #12]
  8005e6c:	f897 3077 	ldrb.w	r3, [r7, #119]	@ 0x77
  8005e70:	3301      	adds	r3, #1
  8005e72:	b2db      	uxtb	r3, r3
  8005e74:	743b      	strb	r3, [r7, #16]
-    if (M3508_Init(&wheels[i], &init) != HAL_OK ||
+    if (M3508_Init(&wheels[i], &M3508_InitStructure) != HAL_OK ||
  8005e76:	f897 2077 	ldrb.w	r2, [r7, #119]	@ 0x77
  8005e7a:	4613      	mov	r3, r2
  8005e7c:	005b      	lsls	r3, r3, #1
@@ -14927,7 +14927,7 @@ HAL_StatusTypeDef Classic_TestInit(CAN_HandleTypeDef *can)
  8005e92:	4603      	mov	r3, r0
  8005e94:	2b00      	cmp	r3, #0
  8005e96:	d112      	bne.n	8005ebe <Classic_TestInit+0x82>
-        !Chassis_SpeedControl_Init(&speedControllers[i], &speedInit))
+        !Chassis_SpeedControl_Init(&speedControllers[i], &Chassis_SpeedControl_InitStructure))
  8005e98:	f897 3077 	ldrb.w	r3, [r7, #119]	@ 0x77
  8005e9c:	22a4      	movs	r2, #164	@ 0xa4
  8005e9e:	fb02 f303 	mul.w	r3, r2, r3
@@ -14940,7 +14940,7 @@ HAL_StatusTypeDef Classic_TestInit(CAN_HandleTypeDef *can)
  8005eb2:	4603      	mov	r3, r0
  8005eb4:	f083 0301 	eor.w	r3, r3, #1
  8005eb8:	b2db      	uxtb	r3, r3
-    if (M3508_Init(&wheels[i], &init) != HAL_OK ||
+    if (M3508_Init(&wheels[i], &M3508_InitStructure) != HAL_OK ||
  8005eba:	2b00      	cmp	r3, #0
  8005ebc:	d001      	beq.n	8005ec2 <Classic_TestInit+0x86>
     {

@@ -93,8 +93,8 @@ void PID_Reset(PID_HandleTypeDef *handle)
   {
     return;
   }
-  PID_InitTypeDef init = handle->Init;
-  *handle = (PID_HandleTypeDef){.Init = init};
+  PID_InitTypeDef PID_InitStructure = handle->Init;
+  *handle = (PID_HandleTypeDef){.Init = PID_InitStructure};
 }
 
 /**

@@ -150,13 +150,13 @@ HAL_StatusTypeDef Classic_TestInit(CAN_HandleTypeDef *can)
   {
     return HAL_ERROR;
   }
-  Chassis_SpeedControl_InitTypeDef speedInit;
-  Chassis_SpeedControl_StructInit(&speedInit);
+  Chassis_SpeedControl_InitTypeDef Chassis_SpeedControl_InitStructure;
+  Chassis_SpeedControl_StructInit(&Chassis_SpeedControl_InitStructure);
   for (uint8_t i = 0; i < 4U; i++)
   {
-    M3508_InitTypeDef init = {.CAN = can, .MotorID = i + 1U};
-    if (M3508_Init(&wheels[i], &init) != HAL_OK ||
-        !Chassis_SpeedControl_Init(&speedControllers[i], &speedInit))
+    M3508_InitTypeDef M3508_InitStructure = {.CAN = can, .MotorID = i + 1U};
+    if (M3508_Init(&wheels[i], &M3508_InitStructure) != HAL_OK ||
+        !Chassis_SpeedControl_Init(&speedControllers[i], &Chassis_SpeedControl_InitStructure))
     {
       return HAL_ERROR;
     }

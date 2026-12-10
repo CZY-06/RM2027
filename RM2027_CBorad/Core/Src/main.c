@@ -166,12 +166,12 @@ int main(void)
   MX_USART1_UART_Init();
   MX_USART3_UART_Init();
   /* USER CODE BEGIN 2 */
-  RC_InitTypeDef remote;
-  RC_StructInit(&remote);
-  remote.UART = &huart3;
-  remote.Protocol = RC_ET08;  /* 天地飞 ET08 + RF206S 选 RC_ET08。 */
-  remote.TimeoutMs = 200U;    /* 允许短暂好帧间隔，连续 200 ms 无有效输入时停车。 */
-  if (RC_Init(&remote) != HAL_OK) Error_Handler();
+  RC_InitTypeDef RC_InitStructure;
+  RC_StructInit(&RC_InitStructure);
+  RC_InitStructure.UART = &huart3;
+  RC_InitStructure.Protocol = RC_ET08;  /* 天地飞 ET08 + RF206S 选 RC_ET08。 */
+  RC_InitStructure.TimeoutMs = 200U;    /* 允许短暂好帧间隔，连续 200 ms 无有效输入时停车。 */
+  if (RC_Init(&RC_InitStructure) != HAL_OK) Error_Handler();
   if (Classic_TestInit(&hcan1) != HAL_OK)
   {
     Error_Handler();

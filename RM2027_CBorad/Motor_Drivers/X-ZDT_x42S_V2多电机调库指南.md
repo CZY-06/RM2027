@@ -14,13 +14,13 @@ static ZDT_X_HandleTypeDef motors[2];
 
 static HAL_StatusTypeDef InitStepperMotors(void)
 {
-  ZDT_X_InitTypeDef config;
-  ZDT_X_StructInit(&config);
-  config.CAN = &hcan1;
+  ZDT_X_InitTypeDef ZDT_X_InitStructure;
+  ZDT_X_StructInit(&ZDT_X_InitStructure);
+  ZDT_X_InitStructure.CAN = &hcan1;
   for (uint8_t i = 0U; i < 2U; i++)
   {
-    config.Address = i + 1U;
-    if (ZDT_X_Init(&motors[i], &config) != HAL_OK)
+    ZDT_X_InitStructure.Address = i + 1U;
+    if (ZDT_X_Init(&motors[i], &ZDT_X_InitStructure) != HAL_OK)
     {
       return HAL_ERROR;
     }

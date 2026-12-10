@@ -21,8 +21,8 @@
 
 | 接口 | 调用时机 | 返回值或作用 |
 |---|---|---|
-| `RC_StructInit(&config)` | 填配置前 | 默认 DT7、120 ms 超时，UART 句柄由调用者填写。 |
-| `RC_Init(&config)` | DMA 和 USART3 初始化完成之后 | `HAL_OK` 表示 DMA 已启动。初始化成功后重复调用会返回 `HAL_ERROR`。 |
+| `RC_StructInit(&RC_InitStructure)` | 填配置前 | 默认 DT7、120 ms 超时，UART 句柄由调用者填写。 |
+| `RC_Init(&RC_InitStructure)` | DMA 和 USART3 初始化完成之后 | `HAL_OK` 表示 DMA 已启动。初始化成功后重复调用会返回 `HAL_ERROR`。 |
 | `RC_Poll()` | 主循环持续调用 | 检查超时，清空过期输入；UART/DMA 就绪时重启异常接收。 |
 | `RC_Read(&rc)` | 应用要读取输入时 | 一次复制完整快照。`true` 表示输入可用；完成初始化后即使离线也可以读取诊断计数。 |
 
@@ -31,11 +31,11 @@
 **初始化示例**。当前工程已经在 `USER CODE BEGIN 2` 中做了这一步，移植时才需要添加。使用 `huart3` 的源文件包含 `usart.h` 和 `RC_Control.h`。
 
 ```c
-RC_InitTypeDef config;
-RC_StructInit(&config);
-config.UART = &huart3;
-config.Protocol = RC_DT7;           /* 天地飞选 RC_ET08。 */
-if (RC_Init(&config) != HAL_OK)
+RC_InitTypeDef RC_InitStructure;
+RC_StructInit(&RC_InitStructure);
+RC_InitStructure.UART = &huart3;
+RC_InitStructure.Protocol = RC_DT7;           /* 天地飞选 RC_ET08。 */
+if (RC_Init(&RC_InitStructure) != HAL_OK)
 {
   Error_Handler();
 }

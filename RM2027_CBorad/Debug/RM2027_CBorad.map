@@ -5218,32 +5218,32 @@ LOAD /opt/st/stm32cubeide_1.19.0/plugins/com.st.stm32cube.ide.mcu.externaltools.
  .debug_line    0x0000d887     0x13ef ./Test/Classic_test/classic_test.o
  .debug_line    0x0000ec76      0x625 ./Wheel_kinematics/OmniWheel.o
 
-.debug_str      0x00000000    0xc6c1f
- .debug_str     0x00000000    0xc6c1f ./Chassis_Control/Chassis_SpeedControl.o
+.debug_str      0x00000000    0xc6c6f
+ .debug_str     0x00000000    0xc6c6f ./Chassis_Control/Chassis_SpeedControl.o
                                0x7460 (size before relaxing)
- .debug_str     0x000c6c1f    0xbf8c8 ./Core/Src/can.o
- .debug_str     0x000c6c1f    0xbf538 ./Core/Src/dma.o
- .debug_str     0x000c6c1f    0xbf01b ./Core/Src/gpio.o
- .debug_str     0x000c6c1f    0xc3250 ./Core/Src/main.o
- .debug_str     0x000c6c1f    0xbf01b ./Core/Src/stm32f4xx_hal_msp.o
- .debug_str     0x000c6c1f    0xbf71b ./Core/Src/stm32f4xx_it.o
- .debug_str     0x000c6c1f    0xbf0cb ./Core/Src/system_stm32f4xx.o
- .debug_str     0x000c6c1f    0xbfb1d ./Core/Src/usart.o
- .debug_str     0x000c6c1f       0x6c ./Core/Startup/startup_stm32f407ighx.o
- .debug_str     0x000c6c1f    0xbfc4f ./Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal.o
- .debug_str     0x000c6c1f    0xbf7c5 ./Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_can.o
- .debug_str     0x000c6c1f    0xbf9cb ./Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_cortex.o
- .debug_str     0x000c6c1f    0xbf4e5 ./Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_dma.o
- .debug_str     0x000c6c1f    0xbf246 ./Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_gpio.o
- .debug_str     0x000c6c1f    0xbf4ff ./Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_rcc.o
- .debug_str     0x000c6c1f    0xbfae0 ./Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_uart.o
- .debug_str     0x000c6c1f    0xbf2cf ./Motor_Drivers/3508_Driver.o
- .debug_str     0x000c6c1f     0x7410 ./PID/PID.o
- .debug_str     0x000c6c1f     0x4224 ./RC_Control_Computation/DT7.o
- .debug_str     0x000c6c1f     0x4277 ./RC_Control_Computation/ET08.o
- .debug_str     0x000c6c1f    0xc2943 ./RC_Control_Computation/RC_Control.o
- .debug_str     0x000c6c1f    0xc3c13 ./Test/Classic_test/classic_test.o
- .debug_str     0x000c6c1f     0x713d ./Wheel_kinematics/OmniWheel.o
+ .debug_str     0x000c6c6f    0xbf8c8 ./Core/Src/can.o
+ .debug_str     0x000c6c6f    0xbf538 ./Core/Src/dma.o
+ .debug_str     0x000c6c6f    0xbf01b ./Core/Src/gpio.o
+ .debug_str     0x000c6c6f    0xc325a ./Core/Src/main.o
+ .debug_str     0x000c6c6f    0xbf01b ./Core/Src/stm32f4xx_hal_msp.o
+ .debug_str     0x000c6c6f    0xbf71b ./Core/Src/stm32f4xx_it.o
+ .debug_str     0x000c6c6f    0xbf0cb ./Core/Src/system_stm32f4xx.o
+ .debug_str     0x000c6c6f    0xbfb1d ./Core/Src/usart.o
+ .debug_str     0x000c6c6f       0x6c ./Core/Startup/startup_stm32f407ighx.o
+ .debug_str     0x000c6c6f    0xbfc4f ./Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal.o
+ .debug_str     0x000c6c6f    0xbf7c5 ./Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_can.o
+ .debug_str     0x000c6c6f    0xbf9cb ./Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_cortex.o
+ .debug_str     0x000c6c6f    0xbf4e5 ./Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_dma.o
+ .debug_str     0x000c6c6f    0xbf246 ./Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_gpio.o
+ .debug_str     0x000c6c6f    0xbf4ff ./Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_rcc.o
+ .debug_str     0x000c6c6f    0xbfae0 ./Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_uart.o
+ .debug_str     0x000c6c6f    0xbf2cf ./Motor_Drivers/3508_Driver.o
+ .debug_str     0x000c6c6f     0x7422 ./PID/PID.o
+ .debug_str     0x000c6c6f     0x4224 ./RC_Control_Computation/DT7.o
+ .debug_str     0x000c6c6f     0x4277 ./RC_Control_Computation/ET08.o
+ .debug_str     0x000c6c6f    0xc2943 ./RC_Control_Computation/RC_Control.o
+ .debug_str     0x000c6c6f    0xc3c3b ./Test/Classic_test/classic_test.o
+ .debug_str     0x000c6c6f     0x713d ./Wheel_kinematics/OmniWheel.o
 
 .comment        0x00000000       0x43
  .comment       0x00000000       0x43 ./Chassis_Control/Chassis_SpeedControl.o

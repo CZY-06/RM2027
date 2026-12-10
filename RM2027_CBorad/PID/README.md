@@ -1,5 +1,7 @@
 # PID 调用指南
 
+函数、配置字段、运行状态和启用情况见 [PID 接口速查表](PID接口速查表.md)。
+
 ## 文件与当前状态
 
 本目录位于 `/home/czy/D:/RM2027/RM2027_CBorad/PID`，提供标准 C 的位置式 PID。每个被控对象建立独立的 `PID_HandleTypeDef`，分别保存配置、积分、滤波和误差历史。
@@ -159,17 +161,17 @@ static PID_HandleTypeDef wheelPID[4];
 
 bool WheelPID_Init(void)
 {
-  PID_InitTypeDef init;
-  PID_StructInit(&init);
-  init.Kp = 8.0f;
-  init.Ki = 10.0f;
-  init.Kd = 0.0f;
-  init.OutputLimit = 10000.0f;
-  init.IntegralLimit = 3000.0f;
+  PID_InitTypeDef PID_InitStructure;
+  PID_StructInit(&PID_InitStructure);
+  PID_InitStructure.Kp = 8.0f;
+  PID_InitStructure.Ki = 10.0f;
+  PID_InitStructure.Kd = 0.0f;
+  PID_InitStructure.OutputLimit = 10000.0f;
+  PID_InitStructure.IntegralLimit = 3000.0f;
 
   for (unsigned i = 0U; i < 4U; i++)
   {
-    if (!PID_Init(&wheelPID[i], &init))
+    if (!PID_Init(&wheelPID[i], &PID_InitStructure))
     {
       return false;
     }
@@ -192,35 +194,35 @@ void WheelPID_Update(const float targetRPM[4], const float feedbackRPM[4],
 下面为配置字段的填写示例，数值用于展示接口。需要按轮速响应调整，当前底盘默认未启用这些新增选项。
 
 ```c
-PID_InitTypeDef init;
-PID_StructInit(&init);
-init.Kp = 8.0f;
-init.Ki = 10.0f;
-init.Kd = 0.0f;
-init.OutputLimit = 10000.0f;
-init.IntegralLimit = 3000.0f;
+PID_InitTypeDef PID_InitStructure;
+PID_StructInit(&PID_InitStructure);
+PID_InitStructure.Kp = 8.0f;
+PID_InitStructure.Ki = 10.0f;
+PID_InitStructure.Kd = 0.0f;
+PID_InitStructure.OutputLimit = 10000.0f;
+PID_InitStructure.IntegralLimit = 3000.0f;
 
 /* 示例反馈滤波时间常数 10 ms。 */
-init.Optimization.FeedbackFilterTimeS = 0.010f;
+PID_InitStructure.Optimization.FeedbackFilterTimeS = 0.010f;
 
 /* 示例误差在 50 rpm 内完整积分，达到 200 rpm 停止积分。 */
-init.Optimization.VariableIntegralLow = 50.0f;
-init.Optimization.VariableIntegralHigh = 200.0f;
+PID_InitStructure.Optimization.VariableIntegralLow = 50.0f;
+PID_InitStructure.Optimization.VariableIntegralHigh = 200.0f;
 
 /* 示例 300 rpm 开始冻结积分。 */
-init.Optimization.IntegralSeparationThreshold = 300.0f;
-init.Optimization.SeparationMode = PID_INTEGRAL_SEPARATION_FREEZE;
+PID_InitStructure.Optimization.IntegralSeparationThreshold = 300.0f;
+PID_InitStructure.Optimization.SeparationMode = PID_INTEGRAL_SEPARATION_FREEZE;
 
 /* 需要 D 项时再配置 Kd，微分滤波示例时间常数为 10 ms。 */
-init.Optimization.DerivativeOnMeasurement = true;
-init.Optimization.DerivativeFilterTimeS = 0.010f;
+PID_InitStructure.Optimization.DerivativeOnMeasurement = true;
+PID_InitStructure.Optimization.DerivativeFilterTimeS = 0.010f;
 
 /* 前馈随计算调用传入，单位为 C620 原始给定。 */
-init.Optimization.FeedforwardEnabled = true;
+PID_InitStructure.Optimization.FeedforwardEnabled = true;
 
 /* 示例内部抗饱和采用条件积分，外部限流使用 5/s 回算增益。 */
-init.Optimization.AntiWindup = PID_ANTI_WINDUP_CONDITIONAL;
-init.Optimization.BackCalculationGain = 5.0f;
+PID_InitStructure.Optimization.AntiWindup = PID_ANTI_WINDUP_CONDITIONAL;
+PID_InitStructure.Optimization.BackCalculationGain = 5.0f;
 ```
 
 当前底盘的初始化结构体同样有 Optimization 成员。在 `Chassis_SpeedControl_StructInit()` 中配置后，会逐轮传给通用 PID。
