@@ -1,15 +1,15 @@
 /**
-  * @file    classic_test.c
+  * @file    Chassis_Wheels.c
   * @brief   CAN2 四轮速度闭环与遥控、键盘控制仲裁。
   */
-#include "classic_test.h"
+#include "Classic/Chassis_Wheels.h"
 #include "Board_Config.h"
+#include "OperatingMode.h"
 #include "3508_Driver.h"
 #include "OmniWheel.h"
-#include "RC_Control.h"
+#include "Remote_Control_test.h"
 #include "Chassis_SpeedControl.h"
-#include "gimbal_test.h"
-#include "can_test_tx.h"
+#include "Common/CAN_Tx.h"
 #include <math.h>
 #include <string.h>
 
@@ -18,7 +18,6 @@
 #define RUN_MS         500U     /* 单轮诊断持续时间，四轮驾驶按持续输入运行。 */
 #define TARGET_MPS       1.00f  /* 键盘平移速度及遥控器满杆平移速度，m/s。 */
 #define TARGET_YAW_RADPS 3.00f  /* 键盘旋转速度及遥控器满杆旋转速度，rad/s。 */
-#define STICK_DEADBAND    60    /* 覆盖当前 ET08 摇杆中位偏差，原始中心化单位。 */
 #define SINGLE_WHEEL_CURRENT 900.0f  /* 保留的单轮诊断给定，正式驾驶使用独立速度 PI。 */
 
 #define VOFA_CHANNEL_COUNT 14U
@@ -42,131 +41,28 @@ static uint8_t stopPending;
 
 /* ID 顺序：右前、左前、左后、右后。正转对应逆时针切向为 +1。 */
 static const int8_t wheelDirection[4] = {1, 1, 1, 1};
-static uint8_t serialKey;
-static uint32_t lastKeyTick;
-static uint8_t waitForRelease;
-
-static uint8_t keyboardStop;
-
-/** @brief 云台测试复用键控优先级，串口急停同时抑制底盘和 Yaw。 */
 bool Classic_TestKeyboardOverride(void)
 {
-  return keyboardStop || serialKey || classic_status.ActiveID != 0U;
+  return LowerControl_Read()->Source != CONTROL_RADIO || classic_status.ActiveID != 0U;
 }
 
-static void PollKeyboard(void)
+/* 遥控和键盘共用同一份车体请求，平移保持原有合成限幅。 */
+static ChassisVelocity_TypeDef RemoteVelocity(const Lower_ControlTypeDef *control)
 {
-  uint32_t status = USART1->SR;
-  if ((status & (USART_SR_RXNE | USART_SR_ORE | USART_SR_FE | USART_SR_NE)) == 0U)
-  {
-    return;
-  }
-  uint8_t key = (uint8_t)USART1->DR;
-  classic_status.KeyboardRxCount++;
-  classic_status.KeyboardLastRx = key;
-  if (status & (USART_SR_ORE | USART_SR_FE | USART_SR_NE))
-  {
-    classic_status.KeyboardRxErrors++;
-    serialKey = 0U;
-    waitForRelease = 1U;
-    return;
-  }
-  if (key == '!')
-  {
-    keyboardStop = 1U;
-    classic_request = 255U;
-    serialKey = 0U;
-    return;
-  }
-  /* 网页按钮只发送一次 '1'，固件自动在 500 ms 后结束右前轮测试。 */
-  if (key == '1' && !keyboardStop && !waitForRelease && !serialKey)
-  {
-    classic_request = 1U;
-    return;
-  }
-  if (key == 'x')
-  {
-    serialKey = 0U;
-    waitForRelease = 0U;
-    keyboardStop = 0U;
-  }
-  else if (!keyboardStop && !waitForRelease && (key == 'w' || key == 's' || key == 'a' ||
-                               key == 'd' || key == 'q' || key == 'e'))
-  {
-    serialKey = key;
-    lastKeyTick = HAL_GetTick();
-  }
-}
-
-static ChassisVelocity_TypeDef KeyboardVelocity(uint8_t key)
-{
-  ChassisVelocity_TypeDef velocity = {0};
-  switch (key)
-  {
-    case 'w': velocity.ForwardMps = TARGET_MPS; break;
-    case 's': velocity.ForwardMps = -TARGET_MPS; break;
-    case 'a': velocity.LeftMps = TARGET_MPS; break;
-    case 'd': velocity.LeftMps = -TARGET_MPS; break;
-    case 'q': velocity.YawRadps = TARGET_YAW_RADPS; break;
-    case 'e': velocity.YawRadps = -TARGET_YAW_RADPS; break;
-  }
-  return velocity;
-}
-
-/* 原始中心化值在死区内归零，剩余行程线性映射到 [-1, 1]。 */
-static float StickFraction(int16_t raw)
-{
-  int magnitude = raw < 0 ? -(int)raw : raw;
-  if (magnitude <= STICK_DEADBAND) return 0.0f;
-  if (magnitude > 660) magnitude = 660;
-  float fraction = (float)(magnitude - STICK_DEADBAND) / (660 - STICK_DEADBAND);
-  return raw < 0 ? -fraction : fraction;
-}
-
-static ChassisVelocity_TypeDef RemoteVelocity(const RC_StateTypeDef *rc)
-{
-  static bool previousYawSelection;
-  static bool waitForRightCentre;
-  float forward, left, yaw;
-  if (rc->Protocol == RC_DT7)
-  {
-    forward = StickFraction(rc->Input.DT7.LeftY);
-    left = -StickFraction(rc->Input.DT7.LeftX);
-    yaw = -StickFraction(rc->Input.DT7.RightX);
-  }
-  else
-  {
-    /* RF206S：三轴方向按当前 ET08 实车反馈映射为底盘请求。 */
-    forward = StickFraction(rc->Input.ET08.LeftY);
-    left = StickFraction(rc->Input.ET08.LeftX);
-    yaw = StickFraction(rc->Input.ET08.RightX);
-    bool yawSelected = Gimbal_YawSelected(rc);
-    if (yawSelected != previousYawSelection)
-    {
-      waitForRightCentre = true;
-      previousYawSelection = yawSelected;
-    }
-    if (yaw == 0.0f)
-    {
-      waitForRightCentre = false;
-    }
-    /* SB 上档把右杆交给云台，切回底盘后右杆回中再恢复旋转。 */
-    if (yawSelected || waitForRightCentre || rc->Input.ET08.SaSb > 5U)
-    {
-      yaw = 0.0f;
-    }
-  }
+  float forward = control->Forward;
+  float left = control->Left;
   float norm = sqrtf(forward * forward + left * left);
   if (norm > 1.0f)
   {
     forward /= norm;
     left /= norm;
   }
-  return (ChassisVelocity_TypeDef){forward * TARGET_MPS, left * TARGET_MPS, yaw * TARGET_YAW_RADPS};
+  return (ChassisVelocity_TypeDef){forward * TARGET_MPS, left * TARGET_MPS,
+                                  control->Turn * TARGET_YAW_RADPS};
 }
 
 /**
-  * @brief  建立 ID 1 至 4 的底盘实例并监听标准数据帧 0x201 至 0x205。
+  * @brief  建立 ID 1 至 4 的底盘实例并监听标准数据帧 0x201 至 0x204。
   * @param  can 已执行 MX_CAN2_Init 的 CAN2 句柄。
   * @retval HAL_OK 初始化完成，其他值表示配置失败。
   */
@@ -204,54 +100,26 @@ HAL_StatusTypeDef Classic_TestInit(CAN_HandleTypeDef *can)
   {
     return HAL_ERROR;
   }
-  f.FilterBank = 15U;
-  f.FilterIdHigh = f.FilterIdLow = f.FilterMaskIdHigh = f.FilterMaskIdLow = 0x205U << 5;
-  if (HAL_CAN_ConfigFilter(can, &f) != HAL_OK || HAL_CAN_Start(can) != HAL_OK)
-  {
-    return HAL_ERROR;
-  }
   testCAN = can;
-  if (HAL_CAN_ActivateNotification(can, CAN_IT_RX_FIFO0_MSG_PENDING) != HAL_OK)
-  {
-    testCAN = NULL;
-    (void)HAL_CAN_Stop(can);
-    return HAL_ERROR;
-  }
   return HAL_OK;
 }
 
-/** @brief 将 FIFO0 中的转子反馈按电调 ID 保存。 */
-#if RM2027_BOARD_ROLE == RM2027_ROLE_LOWER
-void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *can)
+/** @brief 保存四轮反馈，调用前已确认帧类型与长度。 */
+void Classic_ParseFeedback(const CAN_RxHeaderTypeDef *header, const uint8_t data[8])
 {
-  CAN_RxHeaderTypeDef h;
-  uint8_t data[8];
-  if (can != testCAN)
+  if (header->IDE == CAN_ID_STD && header->RTR == CAN_RTR_DATA && header->DLC == 8U &&
+      header->StdId >= 0x201U && header->StdId <= 0x204U)
   {
-    return;
-  }
-  while (HAL_CAN_GetRxFifoFillLevel(can, CAN_RX_FIFO0) != 0U)
-  {
-    if (HAL_CAN_GetRxMessage(can, CAN_RX_FIFO0, &h, data) != HAL_OK)
-    {
-      break;
-    }
-    Gimbal_YawParseFeedback(can, &h, data);
-    if (h.IDE == CAN_ID_STD && h.RTR == CAN_RTR_DATA && h.DLC == 8U &&
-        h.StdId >= 0x201U && h.StdId <= 0x205U)
-    {
-      volatile Classic_FeedbackTypeDef *fb = &classic_status.Feedback[h.StdId - 0x201U];
-      fb->RotorAngle = ((uint16_t)data[0] << 8) | data[1];
-      fb->RotorRPM = (int16_t)(((uint16_t)data[2] << 8) | data[3]);
-      fb->CurrentRaw = (int16_t)(((uint16_t)data[4] << 8) | data[5]);
-      fb->LastTick = HAL_GetTick();
-      fb->Frames++;
-    }
+    volatile Classic_FeedbackTypeDef *fb = &classic_status.Feedback[header->StdId - 0x201U];
+    fb->RotorAngle = ((uint16_t)data[0] << 8) | data[1];
+    fb->RotorRPM = (int16_t)(((uint16_t)data[2] << 8) | data[3]);
+    fb->CurrentRaw = (int16_t)(((uint16_t)data[4] << 8) | data[5]);
+    fb->LastTick = HAL_GetTick();
+    fb->Frames++;
   }
 }
-#endif
 
-/* 共用发送层保存各模块自己的完成结果，Yaw 帧不会覆盖底盘停车确认。 */
+/* 发送层保存底盘邮箱的完成结果，用于确认停车。 */
 static void ObserveTxResults(void)
 {
   TestCAN_TxPoll();
@@ -296,20 +164,21 @@ void Classic_TestPoll(void)
 {
   if (testCAN == NULL) return;
   ObserveTxResults();
-  PollKeyboard();
+  const Lower_ControlTypeDef *control = LowerControl_Read();
+  if (!LowerMode_Allows(LOWER_CHASSIS) && wheelTx.Pending && !stopPending) TestCAN_Abort(&wheelTx);
   if (HAL_GetTick() - lastPoll < CONTROL_MS)
   {
     return;
   }
-  int16_t rpm[5];
-  int16_t feedbackCurrent[5];
+  int16_t rpm[4];
+  int16_t feedbackCurrent[4];
   uint8_t online = 0U;
   uint32_t mask = __get_PRIMASK();
   __disable_irq();
   uint32_t now = HAL_GetTick();
   uint8_t request = classic_request;
   classic_request = 0U;
-  for (uint8_t i = 0; i < 5U; i++)
+  for (uint8_t i = 0; i < 4U; i++)
   {
     rpm[i] = classic_status.Feedback[i].RotorRPM;
     feedbackCurrent[i] = classic_status.Feedback[i].CurrentRaw;
@@ -350,19 +219,20 @@ void Classic_TestPoll(void)
     }
   }
   bool unhealthy = elapsed > MAX_AGE_MS || (online & 0x0FU) != 0x0FU;
-  bool halt = unhealthy || request == 255U || keyboardStop;
-  if (serialKey && (halt || now - lastKeyTick >= 150U))
-  {
-    serialKey = 0U;
-    waitForRelease = 1U;
-  }
+  if (LowerControl_TakeWheelTest() && request == 0U) request = 1U;
+  bool halt = !LowerMode_Allows(LOWER_CHASSIS) || unhealthy || request == 255U;
+  if (halt && control->Key) LowerControl_CancelKey();
+  uint8_t serialKey = control->Key;
   classic_status.KeyboardKey = serialKey;
-  classic_status.KeyboardWaitingForRelease = waitForRelease;
-  if (halt || serialKey || now - startTick >= RUN_MS)
+  classic_status.KeyboardWaitingForRelease = control->WaitKey;
+  classic_status.KeyboardLastRx = control->LastKey;
+  classic_status.KeyboardRxCount = control->KeyCount;
+  classic_status.KeyboardRxErrors = control->KeyErrors;
+  if (halt || control->Source != CONTROL_KEYBOARD || serialKey || now - startTick >= RUN_MS)
   {
     classic_status.ActiveID = 0U;
   }
-  if (request >= 1U && request <= 4U && !halt && !serialKey &&
+  if (request >= 1U && request <= 4U && control->Source == CONTROL_KEYBOARD && !halt && !serialKey &&
       previous == CLASSIC_IDLE && !classic_status.Stopping)
   {
     classic_status.ActiveID = request;
@@ -379,13 +249,13 @@ void Classic_TestPoll(void)
     classic_status.Rejected++;
   }
 
-  RC_StateTypeDef rc;
-  bool rcOnline = RC_Read(&rc);
+  RemoteControlTest_InputTypeDef rc;
+  bool rcOnline = RemoteControlTest_Read(&rc);
   classic_status.RemoteOnline = rcOnline;
   ChassisVelocity_TypeDef velocity = {0};
   Classic_ControlSource source = CLASSIC_IDLE;
   /* 正常回中停车保留遥控资格，允许快速跨过中位后继续响应。 */
-  if (halt || !rcOnline || serialKey ||
+  if (halt || !rcOnline || control->Source != CONTROL_RADIO || serialKey ||
       classic_status.ActiveID || previous == CLASSIC_KEYBOARD || previous == CLASSIC_SINGLE_WHEEL)
   {
     if (classic_status.RemoteArmed)
@@ -394,7 +264,7 @@ void Classic_TestPoll(void)
       classic_status.LastDisarm = (!rcOnline ? 1U : 0U) |
           ((online & 0x0FU) != 0x0FU ? 2U : 0U) |
           (elapsed > MAX_AGE_MS ? 4U : 0U) |
-          ((keyboardStop || serialKey || previous == CLASSIC_KEYBOARD) ? 8U : 0U) |
+          ((control->Stop || serialKey || previous == CLASSIC_KEYBOARD) ? 8U : 0U) |
           (request == 255U ? 16U : 0U) |
           ((classic_status.ActiveID || previous == CLASSIC_SINGLE_WHEEL) ? 32U : 0U);
     }
@@ -405,20 +275,21 @@ void Classic_TestPoll(void)
     if (serialKey)
     {
       source = CLASSIC_KEYBOARD;
-      velocity = KeyboardVelocity(serialKey);
+      velocity = RemoteVelocity(control);
     }
     else if (classic_status.ActiveID)
     {
       source = CLASSIC_SINGLE_WHEEL;
     }
-    else if (rcOnline && previous != CLASSIC_KEYBOARD && previous != CLASSIC_SINGLE_WHEEL)
+    else if (control->Source == CONTROL_RADIO && rcOnline && previous != CLASSIC_KEYBOARD && previous != CLASSIC_SINGLE_WHEEL)
     {
-      ChassisVelocity_TypeDef remote = RemoteVelocity(&rc);
-      if (remote.ForwardMps == 0.0f && remote.LeftMps == 0.0f && remote.YawRadps == 0.0f)
+      ChassisVelocity_TypeDef remote = RemoteVelocity(control);
+      if (rc.Forward == 0.0f && rc.Left == 0.0f && rc.Turn == 0.0f)
       {
         classic_status.RemoteArmed = 1U;
       }
-      else if (classic_status.RemoteArmed)
+      if (classic_status.RemoteArmed && (remote.ForwardMps != 0.0f ||
+          remote.LeftMps != 0.0f || remote.YawRadps != 0.0f))
       {
         source = CLASSIC_REMOTE;
         velocity = remote;
@@ -480,8 +351,7 @@ void Classic_TestPoll(void)
     if (group && !OmniWheel_Inverse(&geometry, &velocity, &speeds))
     {
       classic_status.Stopping = 1U;
-      serialKey = 0U;
-      waitForRelease = 1U;
+      LowerControl_CancelKey();
       for (uint8_t i = 0U; i < 4U; i++)
       {
         Chassis_SpeedControl_Reset(&speedControllers[i]);
@@ -516,8 +386,7 @@ void Classic_TestPoll(void)
       if (transmitResult == HAL_BUSY) return;
       classic_status.ActiveID = 0U;
       classic_status.KeyboardKey = 0U;
-      serialKey = 0U;
-      waitForRelease = 1U;
+      LowerControl_CancelKey();
       classic_status.Stopping = 1U;
       for (uint8_t i = 0U; i < 4U; i++)
       {

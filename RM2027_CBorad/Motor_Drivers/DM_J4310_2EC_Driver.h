@@ -1,6 +1,6 @@
 /**
   * @file    DM_J4310_2EC_Driver.h
-  * @brief   DM-J4310-2EC 控制模式配置接口。
+  * @brief   DM-J4310-2EC 实例配置与四种经典 CAN 控制接口。
   */
 #ifndef DMJ4310_DRIVER_H
 #define DMJ4310_DRIVER_H
@@ -34,6 +34,17 @@ HAL_StatusTypeDef DMJ4310_Init(DMJ4310_HandleTypeDef *Motor,
                               const DMJ4310_InitTypeDef *InitStruct);
 HAL_StatusTypeDef DMJ4310_PositionVelocityInit(DMJ4310_HandleTypeDef *Motor,
                                               const DMJ4310_InitTypeDef *InitStruct);
+
+HAL_StatusTypeDef DMJ4310_SendMIT(const DMJ4310_HandleTypeDef *Motor,
+                                const DM_MITRangeTypeDef *Range,
+                                const DM_MITCommandTypeDef *Command);
+HAL_StatusTypeDef DMJ4310_SendPositionVelocity(const DMJ4310_HandleTypeDef *Motor,
+                                             float PositionRad, float VelocityLimitRadps);
+HAL_StatusTypeDef DMJ4310_SendVelocity(const DMJ4310_HandleTypeDef *Motor, float VelocityRadps);
+HAL_StatusTypeDef DMJ4310_SendForcePosition(const DMJ4310_HandleTypeDef *Motor,
+                                          float PositionRad, float VelocityLimitRadps,
+                                          float CurrentLimitRatio);
+HAL_StatusTypeDef DMJ4310_Disable(const DMJ4310_HandleTypeDef *Motor);
 
 #ifdef __cplusplus
 }

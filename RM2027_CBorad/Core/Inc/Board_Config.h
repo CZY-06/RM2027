@@ -9,7 +9,9 @@
 #define RM2027_ROLE_UPPER 2U
 
 /* 1 编译底盘、拨弹和 Yaw 板。2 编译云台与摩擦轮板。 */
+#ifndef RM2027_BOARD_ROLE
 #define RM2027_BOARD_ROLE RM2027_ROLE_LOWER
+#endif
 
 #if (RM2027_BOARD_ROLE != RM2027_ROLE_LOWER) && \
     (RM2027_BOARD_ROLE != RM2027_ROLE_UPPER)

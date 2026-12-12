@@ -23,8 +23,8 @@
 相关代码可以从下面几个入口开始读。
 
 - [PID 实现](PID.c) 和 [PID 接口](PID.h) 保存每个实例的 P、I、D 和输出。
-- [底盘速度控制](../Chassis_Control/Chassis_SpeedControl.c) 设置默认参数、目标死区和换向复位。
-- [四轮应用](../Test/Classic_test/classic_test.c) 生成目标转速、调用四个控制器并发送 CAN。
+- [底盘速度控制](../Extern/Classic/Chassis_SpeedControl.c) 设置默认参数、目标死区和换向复位。
+- [四轮应用](../Extern/Classic/Chassis_Wheels.c) 生成目标转速、调用四个控制器并发送 CAN。
 - [主循环与串口输出](../Core/Src/main.c) 调用接收、控制，并根据编译开关选择波形或文本输出。
 
 ## 2. 连接与软件配置
@@ -126,11 +126,11 @@ float 通道 0 | float 通道 1 | ... | float 通道 13 | 00 00 80 7F
 
 ## 4. 已接入的波形发送代码
 
-当前实现复用 USART1，使用主循环轮询 TXE 逐字节发送。代码位于 `classic_test.c` 中，以便读取文件内的 `speedControllers`。发送过程中保持缓冲区内容固定，下一帧在上一帧发送完毕后再生成。
+当前实现复用 USART1，使用主循环轮询 TXE 逐字节发送。代码位于 `Extern/Classic/Chassis_Wheels.c` 中，以便读取文件内的 `speedControllers`。发送过程中保持缓冲区内容固定，下一帧在上一帧发送完毕后再生成。
 
 下面代码已加入源码，对应本文件第 3 节的 14 通道表，可用于阅读和移植。
 
-### 4.1 classic_test.c 的实现
+### 4.1 Chassis_Wheels.c 的实现
 
 ```c
 #include <string.h>
@@ -434,7 +434,7 @@ init->Optimization.DerivativeFilterTimeS = 0.010f;
 
 输出滤波属于滤波选项之一，适合另做对照。若它使加速和减速明显迟缓，需要重新权衡时间常数。各字段、阈值边界和回算单位见 [PID 调用指南](README.md)。
 
-战队源码出处和相应代码段见 [PID 优化方法与战队源码参考](../Chassis_Control/PID优化方法与战队源码参考.md)，其中包括跃鹿、RoboWalker、TARS_Go 等资料。
+战队源码出处和相应代码段见 [PID 优化方法与战队源码参考](../Extern/Classic/PID优化方法与战队源码参考.md)，其中包括跃鹿、RoboWalker、TARS_Go 等资料。
 
 ## 11. 常见问题与记录模板
 

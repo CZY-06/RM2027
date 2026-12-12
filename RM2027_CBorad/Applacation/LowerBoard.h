@@ -1,0 +1,13 @@
+/**
+  * @file    LowerBoard.h
+  * @brief   下层 C 板联动与单项测试调度。
+  */
+#ifndef LOWER_BOARD_H
+#define LOWER_BOARD_H
+
+#include "stm32f4xx_hal.h"
+
+HAL_StatusTypeDef LowerBoard_Init(CAN_HandleTypeDef *can);
+void LowerBoard_Poll(void);
+
+#endif /* LOWER_BOARD_H */

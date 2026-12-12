@@ -4,9 +4,9 @@
 
 本文代码块均为对应本地源码的摘录，部分只展示函数内部相关语句。阅读时结合原文件的结构体、初始化、调用周期和历史状态更新逻辑。
 
-当前 C 板工程位于 `/home/czy/D:/RM2027/RM2027_CBorad`，通用算法位于 `PID/PID.c`，底盘目标与状态处理位于 `Chassis_Control/Chassis_SpeedControl.c`。
+当前 C 板工程位于 `/home/czy/D:/RM2027/RM2027_CBorad`，通用算法位于 `PID/PID.c`，底盘目标与状态处理位于 `Extern/Classic/Chassis_SpeedControl.c`。
 
-2026 年 12 月 9 日已提取通用 PID，底盘驾驶采用直接 PI 启动，Kp=8、Ki=10、Kd=0，电流限幅 ±10000，积分项限幅 ±3000。六类 PID 优化已作为可配置选项加入，当前保留默认直接 PI 与条件积分，新增滤波、变速积分、分离、前馈等默认关闭。下面的本工程摘录已同步到当前实现。调用方式见 [PID 调用指南](../PID/README.md)。
+2026 年 12 月 9 日已提取通用 PID，底盘驾驶采用直接 PI 启动，Kp=8、Ki=10、Kd=0，电流限幅 ±10000，积分项限幅 ±3000。六类 PID 优化已作为可配置选项加入，当前保留默认直接 PI 与条件积分，新增滤波、变速积分、分离、前馈等默认关闭。下面的本工程摘录已同步到当前实现。调用方式见 [PID 调用指南](../../PID/README.md)。
 
 ## 来源与战队署名
 
@@ -478,7 +478,7 @@ if (!isfinite(targetRPM) || !isfinite(measuredRPM) || !isfinite(feedforward) ||
 }
 ```
 
-源码原始摘录，参见 [Chassis_SpeedControl.c](/home/czy/D:/RM2027/RM2027_CBorad/Chassis_Control/Chassis_SpeedControl.c:98)。
+源码原始摘录，参见 [Chassis_SpeedControl.c](/home/czy/D:/RM2027/RM2027_CBorad/Extern/Classic/Chassis_SpeedControl.c:98)。
 
 当前 `TargetDeadbandRPM` 默认 1 rpm，对目标转速取绝对值判断。此路径在目标落入死区时释放该轮输出。需要主动零速保持的用途应另行定义控制策略。
 
@@ -658,5 +658,5 @@ basic_framework 头文件还定义了 `PID_Proportional_On_Measurement` 枚举�
 - RM2021_Hero 中 SCUT-RobotLab PID 库。[PID.cpp](/home/czy/E:/RM2021_Hero/Chassis/SRML/Middlewares/Algorithm/PID.cpp)
 - RM2021_Hero 的旧版模糊增益调节。[old_PID.cpp](/home/czy/E:/RM2021_Hero/Chassis/SRML/Middlewares/Algorithm/old_PID.cpp)
 - 已跑通参考项目的轮速控制链。[control.c](</home/czy/E:/new_infantry/test/chassis&&feed/App/Src/control.c>)
-- 通用 PID 接口与调用指南。[README.md](../PID/README.md)
+- 通用 PID 接口与调用指南。[README.md](../../PID/README.md)
 - 本工程的速度控制器。[Chassis_SpeedControl.c](Chassis_SpeedControl.c)

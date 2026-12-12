@@ -1,11 +1,14 @@
 /**
-  * @file    gimbal_test.c
+  * @file    Fold_Observe.c
   * @brief   折叠 DM-J4310-2EC 的失能状态位置观察测试。
   */
-#include "gimbal_test.h"
+#include "Fold_Observe.h"
 #include "Board_Config.h"
+#include "DM_J4310_2EC_Driver.h"
 #include <math.h>
 #include <stdio.h>
+
+#if RM2027_BOARD_ROLE == RM2027_ROLE_UPPER
 
 #define FOLD_MOTOR_CAN_ID       1U
 #define FOLD_MOTOR_MASTER_ID    7U
@@ -19,6 +22,7 @@ volatile Gimbal_FoldFeedbackTypeDef gimbal_fold_feedback;
 
 static CAN_HandleTypeDef *testCAN;
 static UART_HandleTypeDef *testUART;
+static DMJ4310_HandleTypeDef foldMotor;
 static uint32_t lastQueryTick;
 static uint32_t lastReportTick;
 #if RM2027_BOARD_ROLE == RM2027_ROLE_UPPER
@@ -27,27 +31,20 @@ static uint8_t haveBaseline;
 #endif
 static char reportLine[160];
 
-/** @brief 发送零速度查询帧以请求反馈，不发送使能帧或非零给定。 */
-static HAL_StatusTypeDef RequestFeedback(void)
-{
-  CAN_TxHeaderTypeDef header = {0};
-  uint8_t data[4] = {0U, 0U, 0U, 0U};
-  uint32_t mailbox;
-
-  header.StdId = 0x200U + FOLD_MOTOR_CAN_ID;
-  header.IDE = CAN_ID_STD;
-  header.RTR = CAN_RTR_DATA;
-  header.DLC = 4U;
-  if (HAL_CAN_GetTxMailboxesFreeLevel(testCAN) == 0U)
-  {
-    return HAL_BUSY;
-  }
-  return HAL_CAN_AddTxMessage(testCAN, &header, data, &mailbox);
-}
-
 HAL_StatusTypeDef Gimbal_TestInit(CAN_HandleTypeDef *can, UART_HandleTypeDef *uart)
 {
   if (can == NULL || uart == NULL || testCAN != NULL)
+  {
+    return HAL_ERROR;
+  }
+
+  /* 手动观察行程时只发 MIT 失能帧，反馈仍按驱动器的 Master ID 接收。 */
+  DMJ4310_InitTypeDef config;
+  DMJ4310_StructInit(&config);
+  config.CAN = can;
+  config.MotorID = FOLD_MOTOR_CAN_ID;
+  config.MasterID = FOLD_MOTOR_MASTER_ID;
+  if (DMJ4310_Init(&foldMotor, &config) != HAL_OK)
   {
     return HAL_ERROR;
   }
@@ -153,7 +150,7 @@ void Gimbal_TestPoll(void)
   if (now - lastQueryTick >= QUERY_PERIOD_MS)
   {
     lastQueryTick = now;
-    (void)RequestFeedback();
+    (void)DMJ4310_Disable(&foldMotor);
   }
 
   gimbal_fold_feedback.Online =
@@ -181,3 +178,5 @@ void Gimbal_TestPoll(void)
     (void)HAL_UART_Transmit(testUART, (uint8_t *)reportLine, (uint16_t)length, 10U);
   }
 }
+
+#endif

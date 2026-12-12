@@ -1,0 +1,10 @@
+# Gimbal 接口速查表
+
+两份板卡固件按 `RM2027_BOARD_ROLE` 选择本板的执行模块。
+
+| 函数 | 参数及返回值 | 调用时机 |
+| --- | --- | --- |
+| `GimbalApp_Init(can, uart)` | CAN2 与 UART1 句柄，返回所选执行模块的 HAL 状态 | 在底盘板上由 LowerBoard 启动 CAN2。在上层板上由折叠轴模块初始化 CAN2，UART1 用于状态输出 |
+| `GimbalApp_Poll(keyboardOverride)` | 下板传入键盘接管或模式禁止标志，上板传入 `false` | 主循环每轮调用，由本板角色处理 Yaw 或折叠轴观察 |
+
+Yaw 的状态类型与接口见 [Yaw_Axis.h](../../Extern/Gimbal/Yaw_Axis.h)，尚未实车验证的折叠轴观察接口见 [Fold_Observe.h](../../Pending/Gimbal/Fold_Observe.h)。已有现场记录与操作说明见 [Yaw 遥控测试说明](../../Test/Gimbal_Test/Yaw遥控测试说明.md)。

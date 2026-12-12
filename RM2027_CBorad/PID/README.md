@@ -267,8 +267,8 @@ bool Chassis_SpeedControl_ApplyOutputFeedback(Chassis_SpeedControl_HandleTypeDef
 - 湖南大学跃鹿战队的变速积分、微分先行、滤波和积分处理。[controller.c](/home/czy/E:/basic_framework/modules/algorithm/controller.c)
 - USTC-RoboWalker 的积分分离、变速积分和前馈接口。[alg_pid.cpp](/home/czy/E:/robowalker_train/02_electrical_plus/02_damiao_mc02/03_usb_cdc/test_mc02_bsp/User_File/1_Middleware/Algorithm/PID/alg_pid.cpp)
 - 吉林大学 TARS_Go 的自定义前馈与串级 PID。[pid.cpp](/home/czy/E:/UIML/tools/controller/pid.cpp)
-- 本次实现按标准 C、实际采样时间和当前四轮接口组织，参数命名与参考库分别核对。详细方法与署名见 [PID优化方法与战队源码参考.md](../Chassis_Control/PID优化方法与战队源码参考.md)。
+- 本次实现按标准 C、实际采样时间和当前四轮接口组织，参数命名与参考库分别核对。详细方法与署名见 [PID优化方法与战队源码参考.md](../Extern/Classic/PID优化方法与战队源码参考.md)。
 - 通用接口。[PID.h](PID.h)
 - 通用实现。[PID.c](PID.c)
-- 底盘接入。[Chassis_SpeedControl.c](../Chassis_Control/Chassis_SpeedControl.c)
+- 底盘接入。[Chassis_SpeedControl.c](../Extern/Classic/Chassis_SpeedControl.c)
 - 网页使用。[键控网页使用指南.md](../Test/Classic_test/键控网页使用指南.md)

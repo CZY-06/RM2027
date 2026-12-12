@@ -1,6 +1,6 @@
 /**
   * @file    DM_J4340_2EC_Driver.h
-  * @brief   DM-J4340-2EC 控制模式配置接口。
+  * @brief   DM-J4340-2EC 实例配置与四种经典 CAN 控制接口。
   */
 #ifndef DMJ4340_DRIVER_H
 #define DMJ4340_DRIVER_H
@@ -32,6 +32,17 @@ typedef struct
 void DMJ4340_StructInit(DMJ4340_InitTypeDef *InitStruct);
 HAL_StatusTypeDef DMJ4340_Init(DMJ4340_HandleTypeDef *Motor,
                               const DMJ4340_InitTypeDef *InitStruct);
+
+HAL_StatusTypeDef DMJ4340_SendMIT(const DMJ4340_HandleTypeDef *Motor,
+                                const DM_MITRangeTypeDef *Range,
+                                const DM_MITCommandTypeDef *Command);
+HAL_StatusTypeDef DMJ4340_SendPositionVelocity(const DMJ4340_HandleTypeDef *Motor,
+                                             float PositionRad, float VelocityLimitRadps);
+HAL_StatusTypeDef DMJ4340_SendVelocity(const DMJ4340_HandleTypeDef *Motor, float VelocityRadps);
+HAL_StatusTypeDef DMJ4340_SendForcePosition(const DMJ4340_HandleTypeDef *Motor,
+                                          float PositionRad, float VelocityLimitRadps,
+                                          float CurrentLimitRatio);
+HAL_StatusTypeDef DMJ4340_Disable(const DMJ4340_HandleTypeDef *Motor);
 
 #ifdef __cplusplus
 }

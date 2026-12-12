@@ -1,0 +1,96 @@
+/**
+  * @file    Classic_Diagnostics.c
+  * @brief   常规底盘固件的 UART1 文本诊断。
+  */
+#include "Classic/Chassis_Wheels.h"
+#include "Remote_Control_test.h"
+#include "OperatingMode.h"
+#include "Gimbal/Yaw_Axis.h"
+#include "Board_Config.h"
+#include "can.h"
+#include <stdio.h>
+
+#if RM2027_BOARD_ROLE == RM2027_ROLE_LOWER && !CLASSIC_VOFA_ENABLED
+/** @brief 每 500 ms 采样底盘 状态，通过 UART1 非阻塞输出文本。 */
+void ClassicDiagnostics_Poll(void)
+{
+  static uint32_t previous;
+  static char line[1536];
+  static unsigned length, pos;
+  if (pos < length)
+  {
+    if (USART1->SR & USART_SR_TXE) USART1->DR = (uint8_t)line[pos++];
+    return;
+  }
+  uint32_t now = HAL_GetTick();
+  if (now - previous < 500U) return;
+  previous = now;
+  RemoteControlTest_InputTypeDef input;
+  bool online = RemoteControlTest_Read(&input);
+  const RC_StateTypeDef rc = input.Receiver;
+  int lx = rc.Protocol == RC_ET08 ? rc.Input.ET08.LeftX : rc.Input.DT7.LeftX;
+  int ly = rc.Protocol == RC_ET08 ? rc.Input.ET08.LeftY : rc.Input.DT7.LeftY;
+  int rx = rc.Protocol == RC_ET08 ? rc.Input.ET08.RightX : rc.Input.DT7.RightX;
+  int count = snprintf(line, sizeof(line),
+      "%s online=%u good=%lu bad=%lu uartErr=%lu lost=%lu fs=%u "
+      "LX=%d LY=%d RX=%d CAN=0x%02X armed=%u src=%u vx_mm_s=%d "
+      "key=%u rxKey=%u keyWait=%u stop=%u keyRx=%lu keyErr=%lu "
+      "age_ms=%lu disarm=%lu why=0x%02X queued=%lu txFail=%lu "
+      "txOK=%lu arbLost=%lu busErr=%lu targetRPM=[%d,%d,%d,%d] "
+      "cmd=[%d,%d,%d,%d] rpm=[%d,%d,%d,%d] iFb=[%d,%d,%d,%d]\r\n",
+      rc.Protocol == RC_ET08 ? "ET08" : "DT7", (unsigned)online,
+      (unsigned long)rc.GoodFrames, (unsigned long)rc.BadFrames,
+      (unsigned long)rc.UartErrors, (unsigned long)rc.LostFrames,
+      (unsigned)rc.Failsafe, lx, ly, rx, (unsigned)classic_status.OnlineMask,
+      (unsigned)classic_status.RemoteArmed, (unsigned)classic_status.Source,
+      (int)(classic_status.ForwardMps * 1000.0f),
+      (unsigned)classic_status.KeyboardKey, (unsigned)classic_status.KeyboardLastRx,
+      (unsigned)classic_status.KeyboardWaitingForRelease, (unsigned)classic_status.Stopping,
+      (unsigned long)classic_status.KeyboardRxCount, (unsigned long)classic_status.KeyboardRxErrors,
+      (unsigned long)(HAL_GetTick() - rc.LastGoodTick),
+      (unsigned long)classic_status.RemoteDisarms, (unsigned)classic_status.LastDisarm,
+      (unsigned long)classic_status.TxQueued, (unsigned long)classic_status.TxFailed,
+      (unsigned long)classic_status.TxOK, (unsigned long)classic_status.TxArbitrationLost,
+      (unsigned long)classic_status.TxBusError,
+      (int)classic_status.TargetRPM[0], (int)classic_status.TargetRPM[1],
+      (int)classic_status.TargetRPM[2], (int)classic_status.TargetRPM[3],
+      classic_status.QueuedCurrent[0], classic_status.QueuedCurrent[1],
+      classic_status.QueuedCurrent[2], classic_status.QueuedCurrent[3],
+      classic_status.Feedback[0].RotorRPM, classic_status.Feedback[1].RotorRPM,
+      classic_status.Feedback[2].RotorRPM, classic_status.Feedback[3].RotorRPM,
+      classic_status.Feedback[0].CurrentRaw, classic_status.Feedback[1].CurrentRaw,
+      classic_status.Feedback[2].CurrentRaw, classic_status.Feedback[3].CurrentRaw);
+  /* 保留单轮测试结果，避免 500 ms 动作结束后只看到零给定。 */
+  if (count > 0 && (unsigned)count < sizeof(line) && classic_status.SingleTest.Count != 0U)
+  {
+    int extra = snprintf(line + count, sizeof(line) - (unsigned)count,
+        "SINGLE count=%lu id=%u given=%d peakRPM=%lu peakIFb=%lu queued=%lu\r\n",
+        (unsigned long)classic_status.SingleTest.Count,
+        (unsigned)classic_status.SingleTest.MotorID,
+        classic_status.SingleTest.GivenCurrent,
+        (unsigned long)classic_status.SingleTest.PeakRPM,
+        (unsigned long)classic_status.SingleTest.PeakCurrent,
+        (unsigned long)classic_status.SingleTest.QueuedFrames);
+    if (extra < 0 || (unsigned)extra >= sizeof(line) - (unsigned)count) return;
+    count += extra;
+  }
+  if (count > 0 && (size_t)count < sizeof(line))
+  {
+    static const char *const names[] = {"ALL", "CHASSIS", "YAW", "DISC"};
+    static const char *const sources[] = {"OFF", "RADIO", "KEYBOARD"};
+    int n = snprintf(line + count, sizeof(line) - (size_t)count,
+                     "LOWER mode=%s source=%s ready=%u A=%u B=%u C=%u D=%u CH5=%u CH6=%u spin=%u\r\n",
+                     names[LowerMode_Get()], sources[LowerControl_Read()->Source],
+                     (unsigned)LowerControl_Read()->Ready, input.SA, input.SB, input.SC, input.SD,
+                     input.Receiver.Input.ET08.Raw[4], input.Receiver.Input.ET08.Raw[5],
+                     (unsigned)LowerControl_Read()->Spin);
+    if (n < 0 || (size_t)n >= sizeof(line) - (size_t)count) return;
+    count += n;
+    n = Gimbal_YawFormat(line + count, sizeof(line) - (size_t)count);
+    if (n < 0 || (size_t)n >= sizeof(line) - (size_t)count) return;
+    count += n;
+  }
+  pos = 0U;
+  length = count > 0 && (unsigned)count < sizeof(line) ? (unsigned)count : 0U;
+}
+#endif

@@ -1,6 +1,6 @@
 # STM32F407 bxCAN 过滤器 Bank 说明
 
-本文解释 STM32F407 的 CAN 过滤器 bank 是什么、CAN1 和 CAN2 如何共用它们，以及本工程为什么把 C620 电机反馈放在 bank 14 和 15。第一次接触 bxCAN 时，可以先把 bank 理解成 MCU 接收路径上的一组硬件筛选规则。
+本文解释 STM32F407 的 CAN 过滤器 bank 是什么、CAN1 和 CAN2 如何共用它们，以及本工程为什么把 四个 C620 电机反馈放在 bank 14。第一次接触 bxCAN 时，可以先把 bank 理解成 MCU 接收路径上的一组硬件筛选规则。
 
 ## 1. CAN 帧进入 MCU 后发生什么
 
@@ -31,9 +31,9 @@ STM32F407 的 CAN1 和 CAN2 共用这 28 个 bank。寄存器中的 `CAN2SB`，�
 
 分界点属于同一颗 STM32 上的 CAN1/CAN2 控制器配置。另一块 C 板拥有自己的 STM32 和过滤器 bank，需要在那块板上独立配置接收规则。
 
-## 4. 本工程的 Bank 14 和 15
+## 4. 单项测试的 CAN2 过滤器
 
-底盘应用入口在 `Core/Src/main.c` 中把 `hcan2` 传给 `Classic_TestInit()`。过滤器配置位于 `Test/Classic_test/classic_test.c`。
+底盘应用入口在 `Core/Src/main.c` 中把 `hcan2` 传给 `ClassicApp_Init()`，应用再调用 `Classic_TestInit()`。过滤器配置位于 `Extern/Classic/Chassis_Wheels.c`。
 
 ### Bank 14 接收 ID 1～4
 
@@ -48,11 +48,10 @@ STM32F407 的 CAN1 和 CAN2 共用这 28 个 bank。寄存器中的 `CAN2SB`，�
 
 代码中对应 `f.FilterBank = 14U`。M3508 驱动句柄提供各电机反馈 ID，代码左移 5 位后写入 HAL 的 16 位过滤器字段。这是 bxCAN 标准 ID 在过滤器寄存器中的对齐格式。
 
-### Bank 15 接收 ID 5
+### 其他固件的过滤器
 
-拨弹电机 C610 的反馈 ID 是 `0x205`。Bank 15 的四个列表槽都填入 `0x205`，使该 bank 专门接受这个 ID。代码对应 `f.FilterBank = 15U`。
+下板运输拨盘用 bank 15 接收 ID 5 的 `0x205`；Yaw 测试用 bank 16 接收 Master ID 6。下板三个模块分别配置 bank 14、15、16，最后统一启动 CAN2。
 
-两组过滤器都指定进入 FIFO0，并由 `CAN2_RX0_IRQHandler` 和 HAL 的 FIFO0 接收回调处理。
 
 ## 5. 板间 CAN1 通信还要做什么
 
@@ -103,4 +102,4 @@ CAN1、CAN2 的 bank 划分只存在于每块 MCU 内部。两块板之间真正
 
 - STMicroelectronics，《RM0090 Reference manual》，STM32F405/407/415/417/427/437/429/439 参考手册，bxCAN 章节中的过滤器组织、过滤器寄存器和 CAN2 起始 bank 说明。
 - [ST 官方 STM32F407 参考手册 PDF](https://www.st.com/resource/en/reference_manual/rm0090-stm32f407-advanced-armbased-32bit-mcus-stmicroelectronics.pdf)
-- 本工程实现：[Classic_test 初始化与过滤器配置](Test/Classic_test/classic_test.c)、[应用 CAN 句柄绑定](Core/Src/main.c)、[CAN 中断入口](Core/Src/stm32f4xx_it.c)。
+- 本工程实现：[Classic_test 初始化与过滤器配置](Extern/Classic/Chassis_Wheels.c)、[应用 CAN 句柄绑定](Core/Src/main.c)、[CAN 中断入口](Core/Src/stm32f4xx_it.c)。

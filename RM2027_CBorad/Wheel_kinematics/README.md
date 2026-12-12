@@ -90,7 +90,7 @@ bool ForwardTest(WheelSpeed_TypeDef *target)
 车轮实测 rad/s = 转子反馈 rpm × (2π)/60 ÷ 总减速比 × 方向系数
 ```
 
-正解回答“根据实测四轮转速，车正在怎样运动”。把换算后的实测值按轮位填入 `WheelSpeed_TypeDef`，调用 `OmniWheel_Forward()` 或 `MecanumWheel_Forward()` 得到车体系速度。它假定轮地接触无滑移；轮子架空时返回的是轮速对应的理论车速。当前键控调用入口是 [classic_test.c 中的 KeyboardWheelSpeeds](../Test/Classic_test/classic_test.c)，速度闭环和 CAN 电流指令也在调用层。
+正解回答“根据实测四轮转速，车正在怎样运动”。把换算后的实测值按轮位填入 `WheelSpeed_TypeDef`，调用 `OmniWheel_Forward()` 或 `MecanumWheel_Forward()` 得到车体系速度。它假定轮地接触无滑移；轮子架空时返回的是轮速对应的理论车速。当前键控调用入口是 [classic_test.c 中的 KeyboardWheelSpeeds](../Extern/Classic/Chassis_Wheels.c)，速度闭环和 CAN 电流指令也在调用层。
 
 ## 5. 新车第一次对方向
 

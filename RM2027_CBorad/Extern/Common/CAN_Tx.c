@@ -1,8 +1,8 @@
 /**
-  * @file    can_test_tx.c
+  * @file    CAN_Tx.c
   * @brief   轮询保存 CAN2 发送结果，供底盘和 Yaw 测试共享邮箱。
   */
-#include "can_test_tx.h"
+#include "Common/CAN_Tx.h"
 
 static CAN_HandleTypeDef *activeCAN;
 static TestCAN_TxTypeDef *activeRequest;
