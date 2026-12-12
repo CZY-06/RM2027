@@ -5,13 +5,14 @@
 #ifndef CLASSIC_TEST_H
 #define CLASSIC_TEST_H
 #include "stm32f4xx_hal.h"
+#include <stdbool.h>
 
 #define CLASSIC_REDUCTION       (268.0f / 17.0f)
 #define CLASSIC_WHEEL_RADIUS_M  0.076f
 #define CLASSIC_CENTRE_RADIUS_M 0.250f
 
 #ifndef CLASSIC_VOFA_ENABLED
-#define CLASSIC_VOFA_ENABLED 1U  /* 1 输出 JustFloat 波形，0 输出原串口状态文本。 */
+#define CLASSIC_VOFA_ENABLED 0U  /* 当前排查 Yaw，输出文本诊断。1 输出 JustFloat 波形。 */
 #endif
 
 typedef struct
@@ -71,4 +72,5 @@ extern volatile uint8_t classic_request; /*!< 写 1 至 4 启动一次 500 ms �
 HAL_StatusTypeDef Classic_TestInit(CAN_HandleTypeDef *can);
 void Classic_TestPoll(void);
 void Classic_VofaPoll(void);
+bool Classic_TestKeyboardOverride(void);
 #endif

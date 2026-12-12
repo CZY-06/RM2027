@@ -1,6 +1,6 @@
 /**
   * @file    DM_J4340_2EC_Driver.c
-  * @brief   绑定 DM-J4340-2EC 速度模式实例的发送与反馈地址。
+  * @brief   绑定 DM-J4340-2EC 各控制模式实例的发送与反馈地址。
   */
 #include "DM_J4340_2EC_Driver.h"
 
@@ -16,6 +16,7 @@ void DMJ4340_StructInit(DMJ4340_InitTypeDef *InitStruct)
     InitStruct->CAN = NULL;
     InitStruct->MotorID = 1U;
     InitStruct->MasterID = 0U;
+    InitStruct->ControlMode = DM_MODE_VELOCITY;
   }
 }
 
@@ -29,13 +30,21 @@ HAL_StatusTypeDef DMJ4340_Init(DMJ4340_HandleTypeDef *Motor,
                               const DMJ4340_InitTypeDef *InitStruct)
 {
   if ((Motor == NULL) || (InitStruct == NULL) || (InitStruct->CAN == NULL) ||
-      (InitStruct->MotorID > 0x5FFU) || (InitStruct->MasterID > 0x7FFU))
+      (InitStruct->MasterID > 0x7FFU))
   {
     return HAL_ERROR;
   }
+  DM_ControlModeTypeDef mode = InitStruct->ControlMode;
+  if (mode == DM_MODE_DEFAULT) mode = DM_MODE_VELOCITY;
+  uint16_t commandID = DM_CommandID(mode, InitStruct->MotorID);
+  if (commandID == 0xFFFFU)
+  {
+    return HAL_ERROR;
+  }
+  Motor->ControlMode = mode;
   Motor->CAN = InitStruct->CAN;
   Motor->MotorID = InitStruct->MotorID;
-  Motor->CommandID = 0x200U + InitStruct->MotorID;
+  Motor->CommandID = commandID;
   Motor->FeedbackID = InitStruct->MasterID;
   return HAL_OK;
 }

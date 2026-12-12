@@ -8,6 +8,8 @@
 #include "OmniWheel.h"
 #include "RC_Control.h"
 #include "Chassis_SpeedControl.h"
+#include "gimbal_test.h"
+#include "can_test_tx.h"
 #include <math.h>
 #include <string.h>
 
@@ -34,8 +36,8 @@ static M3508_HandleTypeDef wheels[4];
 static Chassis_SpeedControl_HandleTypeDef speedControllers[4];
 static uint32_t lastPoll;
 static uint32_t startTick;
-static uint32_t stopMailbox;
-static uint32_t trackedMailboxes;
+static TestCAN_TxTypeDef wheelTx;
+static uint8_t txTracked;
 static uint8_t stopPending;
 
 /* ID 顺序：右前、左前、左后、右后。正转对应逆时针切向为 +1。 */
@@ -45,6 +47,12 @@ static uint32_t lastKeyTick;
 static uint8_t waitForRelease;
 
 static uint8_t keyboardStop;
+
+/** @brief 云台测试复用键控优先级，串口急停同时抑制底盘和 Yaw。 */
+bool Classic_TestKeyboardOverride(void)
+{
+  return keyboardStop || serialKey || classic_status.ActiveID != 0U;
+}
 
 static void PollKeyboard(void)
 {
@@ -117,6 +125,8 @@ static float StickFraction(int16_t raw)
 
 static ChassisVelocity_TypeDef RemoteVelocity(const RC_StateTypeDef *rc)
 {
+  static bool previousYawSelection;
+  static bool waitForRightCentre;
   float forward, left, yaw;
   if (rc->Protocol == RC_DT7)
   {
@@ -130,6 +140,21 @@ static ChassisVelocity_TypeDef RemoteVelocity(const RC_StateTypeDef *rc)
     forward = StickFraction(rc->Input.ET08.LeftY);
     left = StickFraction(rc->Input.ET08.LeftX);
     yaw = StickFraction(rc->Input.ET08.RightX);
+    bool yawSelected = Gimbal_YawSelected(rc);
+    if (yawSelected != previousYawSelection)
+    {
+      waitForRightCentre = true;
+      previousYawSelection = yawSelected;
+    }
+    if (yaw == 0.0f)
+    {
+      waitForRightCentre = false;
+    }
+    /* SB 上档把右杆交给云台，切回底盘后右杆回中再恢复旋转。 */
+    if (yawSelected || waitForRightCentre || rc->Input.ET08.SaSb > 5U)
+    {
+      yaw = 0.0f;
+    }
   }
   float norm = sqrtf(forward * forward + left * left);
   if (norm > 1.0f)
@@ -211,6 +236,7 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *can)
     {
       break;
     }
+    Gimbal_YawParseFeedback(can, &h, data);
     if (h.IDE == CAN_ID_STD && h.RTR == CAN_RTR_DATA && h.DLC == 8U &&
         h.StdId >= 0x201U && h.StdId <= 0x205U)
     {
@@ -225,24 +251,22 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *can)
 }
 #endif
 
-/* 当前 CAN2 仅由本测试发送。邮箱复用之前读取完成位，不清除停车流程使用的 TXOK。 */
+/* 共用发送层保存各模块自己的完成结果，Yaw 帧不会覆盖底盘停车确认。 */
 static void ObserveTxResults(void)
 {
-  uint32_t tsr = testCAN->Instance->TSR;
-  for (unsigned i = 0U; i < 3U; i++)
+  TestCAN_TxPoll();
+  if (txTracked && !wheelTx.Pending)
   {
-    uint32_t bit = 1U << i;
-    uint32_t flags = tsr >> (8U * i);
-    if ((trackedMailboxes & bit) == 0U || (flags & CAN_TSR_RQCP0) == 0U) continue;
+    uint32_t flags = wheelTx.Flags;
     if (flags & CAN_TSR_TXOK0) classic_status.TxOK++;
     if (flags & CAN_TSR_ALST0) classic_status.TxArbitrationLost++;
     if (flags & CAN_TSR_TERR0) classic_status.TxBusError++;
-    trackedMailboxes &= ~bit;
+    txTracked = 0U;
   }
 }
 
 /** @brief 按电调 ID 顺序写入四轮电流给定。 */
-static HAL_StatusTypeDef SendGroup(const int16_t current[4], uint32_t *mailbox)
+static HAL_StatusTypeDef SendGroup(const int16_t current[4])
 {
   CAN_TxHeaderTypeDef header = {.StdId = wheels[0].CommandID, .IDE = CAN_ID_STD,
                                  .RTR = CAN_RTR_DATA, .DLC = 8U};
@@ -253,18 +277,14 @@ static HAL_StatusTypeDef SendGroup(const int16_t current[4], uint32_t *mailbox)
     data[offset] = (uint16_t)current[i] >> 8;
     data[offset + 1U] = (uint8_t)current[i];
   }
-  HAL_StatusTypeDef status = HAL_BUSY;
-  if (HAL_CAN_GetTxMailboxesFreeLevel(testCAN) != 0U)
-  {
-    status = HAL_CAN_AddTxMessage(testCAN, &header, data, mailbox);
-  }
+  HAL_StatusTypeDef status = TestCAN_Send(testCAN, &header, data, &wheelTx);
   if (status == HAL_OK)
   {
     for (uint8_t i = 0U; i < 4U; i++) classic_status.QueuedCurrent[i] = current[i];
-    trackedMailboxes |= *mailbox;
+    txTracked = 1U;
     classic_status.TxQueued++;
   }
-  else
+  else if (status != HAL_BUSY)
   {
     classic_status.TxFailed++;
   }
@@ -428,14 +448,14 @@ void Classic_TestPoll(void)
   {
     /* HAL 自动重发已关闭。三份独立的零给定降低单帧丢失影响。 */
     static uint8_t zeroCount;
-    if (stopPending && HAL_CAN_IsTxMessagePending(testCAN, stopMailbox))
+    if (stopPending && wheelTx.Pending)
     {
       return;
     }
     if (stopPending)
     {
       stopPending = 0U;
-      if (testCAN->Instance->TSR & (CAN_TSR_TXOK0 << (8U * POSITION_VAL(stopMailbox))))
+      if (wheelTx.Flags & CAN_TSR_TXOK0)
       {
         zeroCount++;
       }
@@ -445,7 +465,7 @@ void Classic_TestPoll(void)
       zeroCount = 0U;
       classic_status.Stopping = 0U;
     }
-    else if (SendGroup(current, &stopMailbox) == HAL_OK)
+    else if (SendGroup(current) == HAL_OK)
     {
       stopPending = 1U;
     }
@@ -490,9 +510,10 @@ void Classic_TestPoll(void)
       if (given < -limit) given = -limit;
       current[i] = (int16_t)given;
     }
-    uint32_t mailbox;
-    if (SendGroup(current, &mailbox) != HAL_OK)
+    HAL_StatusTypeDef transmitResult = SendGroup(current);
+    if (transmitResult != HAL_OK)
     {
+      if (transmitResult == HAL_BUSY) return;
       classic_status.ActiveID = 0U;
       classic_status.KeyboardKey = 0U;
       serialKey = 0U;

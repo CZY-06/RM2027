@@ -65,12 +65,12 @@ void SystemClock_Config(void);
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
 
-#if !CLASSIC_VOFA_ENABLED
+#if !CLASSIC_VOFA_ENABLED && RM2027_BOARD_ROLE == RM2027_ROLE_LOWER
 /* Emit a 2 Hz snapshot over the keyboard UART. Feed TX without blocking control. */
 static void PollSerialDiagnostics(void)
 {
   static uint32_t previous;
-  static char line[768];
+  static char line[1536];
   static unsigned length, pos;
   if (pos < length)
   {
@@ -125,6 +125,35 @@ static void PollSerialDiagnostics(void)
         (unsigned long)classic_status.SingleTest.PeakRPM,
         (unsigned long)classic_status.SingleTest.PeakCurrent,
         (unsigned long)classic_status.SingleTest.QueuedFrames);
+    if (extra < 0 || (unsigned)extra >= sizeof(line) - (unsigned)count) return;
+    count += extra;
+  }
+  if (count > 0 && (unsigned)count < sizeof(line))
+  {
+    int extra = snprintf(line + count, sizeof(line) - (unsigned)count,
+        "YAW fw=PV_DIAG_1 role=1 txID=0x106 rc=%u selected=%u SB=%u online=%u armed=%u state=%u phase=%u "
+        "why=0x%03lX ch5=%u sw=%u rx=%d rate_mrad_s=%d mode=%lu modeRead=%u pmaxRead=%u params=%u pmax=%.3f "
+        "pos_rad=%.3f target_rad=%.3f posRaw=%u velRaw=%u frames=%lu age=%lu "
+        "lastCmd=0x%02X enableReq=%lu enableTimeout=%lu pending=%u txOK=%lu txFail=%lu ESR=0x%08lX\r\n",
+        (unsigned)gimbal_yaw_status.RemoteOnline,
+        (unsigned)gimbal_yaw_status.Selected, (unsigned)gimbal_yaw_status.SBPosition,
+        (unsigned)gimbal_yaw_status.Online, (unsigned)gimbal_yaw_status.Armed,
+        (unsigned)gimbal_yaw_status.State, (unsigned)gimbal_yaw_status.Phase,
+        (unsigned long)gimbal_yaw_status.BlockMask, (unsigned)gimbal_yaw_status.SwitchRaw,
+        (unsigned)gimbal_yaw_status.SwitchCombined,
+        gimbal_yaw_status.RightX, (int)(gimbal_yaw_status.TargetRadps * 1000.0f),
+        (unsigned long)gimbal_yaw_status.MotorMode, (unsigned)gimbal_yaw_status.ModeReceived,
+        (unsigned)gimbal_yaw_status.PositionMaxReceived, (unsigned)gimbal_yaw_status.ParametersReady,
+        (double)gimbal_yaw_status.PositionMax, (double)gimbal_yaw_status.PositionRad,
+        (double)gimbal_yaw_status.TargetRad,
+        (unsigned)gimbal_yaw_status.PositionRaw, (unsigned)gimbal_yaw_status.VelocityRaw,
+        (unsigned long)gimbal_yaw_status.Frames,
+        (unsigned long)(HAL_GetTick() - gimbal_yaw_status.LastTick),
+        (unsigned)gimbal_yaw_status.LastCommand, (unsigned long)gimbal_yaw_status.EnableRequests,
+        (unsigned long)gimbal_yaw_status.EnableTimeouts,
+        (unsigned)gimbal_yaw_status.TxPending,
+        (unsigned long)gimbal_yaw_status.TxOK, (unsigned long)gimbal_yaw_status.TxFailed,
+        (unsigned long)hcan2.Instance->ESR);
     if (extra < 0 || (unsigned)extra >= sizeof(line) - (unsigned)count) return;
     count += extra;
   }
@@ -184,6 +213,10 @@ int main(void)
   {
     Error_Handler();
   }
+  if (Gimbal_YawTestInit(&hcan2) != HAL_OK)
+  {
+    Error_Handler();
+  }
 #else
   if (Gimbal_TestInit(&hcan2, &huart1) != HAL_OK)
   {
@@ -203,6 +236,7 @@ int main(void)
 #if RM2027_BOARD_ROLE == RM2027_ROLE_LOWER
     RC_Poll();
     Classic_TestPoll();
+    Gimbal_YawTestPoll(Classic_TestKeyboardOverride());
 #if CLASSIC_VOFA_ENABLED
     Classic_VofaPoll();
 #else

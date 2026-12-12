@@ -6,10 +6,10 @@
 
 | 角色值 | 宏名称 | 板卡 | 计划负责的电机 | 当前已接入的功能 |
 | --- | --- | --- | --- | --- |
-| 1 | `RM2027_ROLE_LOWER` | 底盘 C 板 | 底盘四个 M3508、拨弹 M2006、Yaw DM4310 | 遥控器、底盘测试和四轮速度闭环 |
+| 1 | `RM2027_ROLE_LOWER` | 底盘 C 板 | 底盘四个 M3508、拨弹 M2006、Yaw DM4310 | 遥控器、四轮速度闭环和 Yaw 遥控测试 |
 | 2 | `RM2027_ROLE_UPPER` | 云台 C 板 | 折叠和 Pitch DM4310、左右摩擦轮 M3508 | 折叠电机反馈读取和手动行程观察 |
 
-拨弹、Yaw、Pitch 和摩擦轮的测试控制仍需接入。CAN1 的板间通信逻辑也需要后续实现。
+拨弹、Pitch 和摩擦轮的测试控制仍需接入。CAN1 的板间通信逻辑也需要后续实现。
 
 ## 如何切换
 
@@ -72,6 +72,7 @@ pio run -e cboard_classic -t upload
 /* 配置遥控器后初始化底盘测试。 */
 if (RC_Init(&RC_InitStructure) != HAL_OK) Error_Handler();
 if (Classic_TestInit(&hcan2) != HAL_OK) Error_Handler();
+if (Gimbal_YawTestInit(&hcan2) != HAL_OK) Error_Handler();
 #else
 /* 初始化折叠电机角度观察。 */
 if (Gimbal_TestInit(&hcan2, &huart1) != HAL_OK) Error_Handler();
@@ -84,6 +85,7 @@ if (Gimbal_TestInit(&hcan2, &huart1) != HAL_OK) Error_Handler();
 #if RM2027_BOARD_ROLE == RM2027_ROLE_LOWER
 RC_Poll();
 Classic_TestPoll();
+Gimbal_YawTestPoll(Classic_TestKeyboardOverride());
 #if CLASSIC_VOFA_ENABLED
 Classic_VofaPoll();
 #else
@@ -94,7 +96,7 @@ Gimbal_TestPoll();
 #endif
 ```
 
-`#if`、`#else` 和 `#endif` 是预处理指令，编译器只会编译当前条件对应的代码分支。后续添加拨弹、Yaw、Pitch、摩擦轮测试时，应将其初始化和周期处理接入相应角色的分支。
+`#if`、`#else` 和 `#endif` 是预处理指令，编译器只会编译当前条件对应的代码分支。后续添加拨弹、Pitch、摩擦轮测试时，应将其初始化和周期处理接入相应角色的分支。
 
 ## CAN2 接收回调的实现
 
@@ -128,7 +130,7 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *can)
 
 | 当前角色 | CAN2 接收过滤器 | 当前处理的反馈 |
 | --- | --- | --- |
-| 角色 1 | bank 14、15，接收 `0x201` 至 `0x205` | 四个底盘电机和 ID 5 电调反馈 |
+| 角色 1 | bank 14、15 接收 `0x201` 至 `0x205`，bank 16 接收 `0x006` | 四个底盘电机、ID 5 电调和 Yaw 反馈 |
 | 角色 2 | bank 14，接收 Master ID `7`、`8` | 折叠电机 Master ID `7` |
 
 接收过滤器控制 MCU 接收哪些帧。添加电机时还需检查它们在各自总线上的收发 ID，并扩展对应过滤器和反馈分发逻辑。

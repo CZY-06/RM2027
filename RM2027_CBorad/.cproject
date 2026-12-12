@@ -46,6 +46,8 @@
 									<listOptionValue builtIn="false" value="../Core/Inc"/>
 									<listOptionValue builtIn="false" value="../Motor_Drivers"/>
 									<listOptionValue builtIn="false" value="../Test/Classic_test"/>
+									<listOptionValue builtIn="false" value="../Test"/>
+									<listOptionValue builtIn="false" value="../Test/Gimbal_Test"/>
 									<listOptionValue builtIn="false" value="../Wheel_kinematics"/>
 									<listOptionValue builtIn="false" value="../RC_Control_Computation"/>
 									<listOptionValue builtIn="false" value="../Chassis_Control"/>
@@ -85,7 +87,7 @@
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Chassis_Control"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="PID"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Core"/>
-						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Test/Classic_test"/>
+						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Test"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Motor_Drivers"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Drivers"/>
 					</sourceEntries>
@@ -134,6 +136,8 @@
 									<listOptionValue builtIn="false" value="../Core/Inc"/>
 									<listOptionValue builtIn="false" value="../Motor_Drivers"/>
 									<listOptionValue builtIn="false" value="../Test/Classic_test"/>
+									<listOptionValue builtIn="false" value="../Test"/>
+									<listOptionValue builtIn="false" value="../Test/Gimbal_Test"/>
 									<listOptionValue builtIn="false" value="../Wheel_kinematics"/>
 									<listOptionValue builtIn="false" value="../RC_Control_Computation"/>
 									<listOptionValue builtIn="false" value="../Chassis_Control"/>
@@ -173,7 +177,7 @@
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Chassis_Control"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="PID"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Core"/>
-						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Test/Classic_test"/>
+						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Test"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Motor_Drivers"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Drivers"/>
 					</sourceEntries>

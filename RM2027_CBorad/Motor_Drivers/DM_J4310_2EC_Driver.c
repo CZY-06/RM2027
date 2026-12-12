@@ -1,6 +1,6 @@
 /**
   * @file    DM_J4310_2EC_Driver.c
-  * @brief   绑定 DM-J4310-2EC 速度模式实例的发送与反馈地址。
+  * @brief   绑定 DM-J4310-2EC 各控制模式实例的发送与反馈地址。
   */
 #include "DM_J4310_2EC_Driver.h"
 
@@ -16,6 +16,7 @@ void DMJ4310_StructInit(DMJ4310_InitTypeDef *InitStruct)
     InitStruct->CAN = NULL;
     InitStruct->MotorID = 1U;
     InitStruct->MasterID = 0U;
+    InitStruct->ControlMode = DM_MODE_VELOCITY;
   }
 }
 
@@ -29,13 +30,40 @@ HAL_StatusTypeDef DMJ4310_Init(DMJ4310_HandleTypeDef *Motor,
                               const DMJ4310_InitTypeDef *InitStruct)
 {
   if ((Motor == NULL) || (InitStruct == NULL) || (InitStruct->CAN == NULL) ||
-      (InitStruct->MotorID > 0x5FFU) || (InitStruct->MasterID > 0x7FFU))
+      (InitStruct->MasterID > 0x7FFU))
   {
     return HAL_ERROR;
   }
+  DM_ControlModeTypeDef mode = InitStruct->ControlMode;
+  if (mode == DM_MODE_DEFAULT) mode = DM_MODE_VELOCITY;
+  uint16_t commandID = DM_CommandID(mode, InitStruct->MotorID);
+  if (commandID == 0xFFFFU)
+  {
+    return HAL_ERROR;
+  }
+  Motor->ControlMode = mode;
   Motor->CAN = InitStruct->CAN;
   Motor->MotorID = InitStruct->MotorID;
-  Motor->CommandID = 0x200U + InitStruct->MotorID;
+  Motor->CommandID = commandID;
   Motor->FeedbackID = InitStruct->MasterID;
   return HAL_OK;
+}
+
+/**
+  * @brief  绑定位置速度模式实例，控制模式需已在驱动器中设置。
+  * @param  Motor 调用者分配的实例。
+  * @param  InitStruct 与驱动器设置一致的总线和地址。
+  * @retval HAL_OK 配置成功，HAL_ERROR 参数无效。
+  */
+HAL_StatusTypeDef DMJ4310_PositionVelocityInit(DMJ4310_HandleTypeDef *Motor,
+                                              const DMJ4310_InitTypeDef *InitStruct)
+{
+  if (InitStruct == NULL) return HAL_ERROR;
+  DMJ4310_InitTypeDef config = {
+    .CAN = InitStruct->CAN,
+    .MotorID = InitStruct->MotorID,
+    .MasterID = InitStruct->MasterID,
+    .ControlMode = DM_MODE_POSITION_VELOCITY
+  };
+  return DMJ4310_Init(Motor, &config);
 }
