@@ -1,6 +1,6 @@
 # RM2027 C 板工程导航
 
-上下 C 板分别构建固件。下板 `cboard_lower` 统一接收 ET08 和 UART1 键盘输入，在 CAN2 上调度四轮底盘、Yaw 和乒乓球运输拨盘。上板 `cboard_upper` 保留折叠轴位置观察入口，折叠轴尚待实车验证。[板卡与构建配置](platformio.ini) · [当前工程进度](当前工程进度情况.md)
+上下 C 板分别构建固件。下板 `cboard_lower` 统一接收 ET08 和 UART1 键盘输入，在 CAN2 上调度四轮底盘、Yaw 和乒乓球运输拨盘。上板 `cboard_upper` 预留云台入口，折叠轴观察由测试配置启用，折叠轴尚待实车验证。[板卡与构建配置](platformio.ini) · [当前工程进度](当前工程进度情况.md)
 
 **按任务直达**　[改拨杆或键位](Applacation/远程控制接口速查表.md) · [调用四轮底盘](Applacation/Classic/Classic接口速查表.md) · [调用云台](Applacation/Gimbal/Gimbal接口速查表.md) · [调用运输拨盘](Applacation/Shoot/Shoot接口速查表.md) · [调轮速 PI](Extern/Classic/底盘速度环接口速查表.md) · [查电机驱动](#电机驱动)
 
@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | 下板调度 | 管理共享 CAN2 的启动顺序、反馈分发和主循环调用顺序。 | [应用总览](Applacation/README.md) · [LowerBoard.h](Applacation/LowerBoard.h) |
 | Classic 底盘 | 对外提供四轮初始化、轮询、诊断。执行层把车体速度转换成四个轮速目标，按 C620 的组帧发送电流给定。 | [Classic 接口速查表](Applacation/Classic/Classic接口速查表.md) · [四轮状态与单轮测试](Test/Classic_test/Classic_test接口速查表.md) |
-| Gimbal 云台 | 按角色调用相应轴。下板 Yaw 读取达妙反馈和 MIT 量程，管理接管、使能及位置目标。上板折叠轴观察实现在 `Pending/Gimbal`。 | [Gimbal 接口速查表](Applacation/Gimbal/Gimbal接口速查表.md) · [Yaw 状态与诊断](Test/Gimbal_Test/Yaw遥控测试说明.md) · [折叠轴验证记录](Pending/Gimbal/折叠轴验证记录.md) |
+| Gimbal 云台 | 按角色调用相应轴。下板 Yaw 读取达妙反馈和 MIT 量程，管理接管、使能及位置目标。上板折叠轴观察实现在 `Test/Gimbal_Test`。 | [Gimbal 接口速查表](Applacation/Gimbal/Gimbal接口速查表.md) · [Yaw 状态与诊断](Test/Gimbal_Test/Yaw遥控测试说明.md) · [折叠轴验证记录](Test/Gimbal_Test/折叠轴验证记录.md) |
 | Shoot 运输拨盘 | 封装 M2006 + C610 的输入接管、转子反馈和速度 PI，使用下板 CAN2 的 ID 5。 | [Shoot 接口速查表](Applacation/Shoot/Shoot接口速查表.md) · [运输拨盘实现](Extern/Shoot/Transport_Disc.c) |
 | 公共 CAN 发送 | 各执行模块用自己的请求记录提交帧、轮询邮箱完成状态，并按需中止待发请求。 | [CAN_Tx.h](Extern/Common/CAN_Tx.h) · [CAN 过滤器说明](CAN过滤器Bank说明.md) |
 

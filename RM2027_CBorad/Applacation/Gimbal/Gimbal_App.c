@@ -6,7 +6,7 @@
 #include "Board_Config.h"
 #if RM2027_BOARD_ROLE == RM2027_ROLE_LOWER
 #include "Gimbal/Yaw_Axis.h"
-#else
+#elif defined(RM2027_FOLD_OBSERVE_TEST)
 #include "Fold_Observe.h"
 #endif
 
@@ -21,8 +21,13 @@ HAL_StatusTypeDef GimbalApp_Init(CAN_HandleTypeDef *can, UART_HandleTypeDef *uar
 #if RM2027_BOARD_ROLE == RM2027_ROLE_LOWER
   (void)uart;
   return Gimbal_YawTestInit(can);
-#else
+#elif defined(RM2027_FOLD_OBSERVE_TEST)
   return Gimbal_TestInit(can, uart);
+#else
+  /* 上板正式入口预留；折叠轴观察由测试构建显式接入。 */
+  (void)can;
+  (void)uart;
+  return HAL_OK;
 #endif
 }
 
@@ -37,6 +42,8 @@ void GimbalApp_Poll(bool keyboardOverride)
   Gimbal_YawTestPoll(keyboardOverride);
 #else
   (void)keyboardOverride;
+#if defined(RM2027_FOLD_OBSERVE_TEST)
   Gimbal_TestPoll();
+#endif
 #endif
 }

@@ -10,6 +10,6 @@
 
 `Forward`、`Left`、`Turn` 均为有符号比例，死区为 ±60，满行程为 ±660。ET08 沿用本车左杆前推为正的约定。SB、SC 解码为上 0、中 1、下 2。离线时三个轴归零、档位为 0xFF；DT7 保留原有轴方向映射，SB 和 SC 返回 0xFF。底盘测试的右杆只控制底盘自转。
 
-下板固件 `cboard_lower` 共用这一输入接口。联动与单测的轴分配、UART1 切换字符见 [双板应用入口](../Applacation/README.md)。上板 `cboard_upper` 目前运行折叠轴位置观察。
+下板固件 `cboard_lower` 共用这一输入接口。联动与单测的轴分配、UART1 切换字符见 [双板应用入口](../Applacation/README.md)。上板 `cboard_upper` 的折叠轴观察须通过[云台测试配置](../Test/Gimbal_Test/折叠电机角度检查.md)启用。
 
 接收快照包含 SA、SB、SC、SD，控制来源和功能矩阵见 [远程控制接口速查表](../Applacation/远程控制接口速查表.md)。

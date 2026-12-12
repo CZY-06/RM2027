@@ -46,7 +46,6 @@
 									<listOptionValue builtIn="false" value="../Core/Inc"/>
 									<listOptionValue builtIn="false" value="../Motor_Drivers"/>
 									<listOptionValue builtIn="false" value="../Applacation"/>
-									<listOptionValue builtIn="false" value="../Pending/Gimbal"/>
 									<listOptionValue builtIn="false" value="../Extern"/>
 									<listOptionValue builtIn="false" value="../Wheel_kinematics"/>
 									<listOptionValue builtIn="false" value="../RC_Control_Computation"/>
@@ -86,7 +85,6 @@
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="PID"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Core"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Applacation"/>
-						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Pending"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Extern"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Motor_Drivers"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Drivers"/>
@@ -136,7 +134,6 @@
 									<listOptionValue builtIn="false" value="../Core/Inc"/>
 									<listOptionValue builtIn="false" value="../Motor_Drivers"/>
 									<listOptionValue builtIn="false" value="../Applacation"/>
-									<listOptionValue builtIn="false" value="../Pending/Gimbal"/>
 									<listOptionValue builtIn="false" value="../Extern"/>
 									<listOptionValue builtIn="false" value="../Wheel_kinematics"/>
 									<listOptionValue builtIn="false" value="../RC_Control_Computation"/>
@@ -176,7 +173,6 @@
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="PID"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Core"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Applacation"/>
-						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Pending"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Extern"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Motor_Drivers"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Drivers"/>
