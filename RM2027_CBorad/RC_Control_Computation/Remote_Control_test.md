@@ -12,4 +12,4 @@
 
 下板固件 `cboard_lower` 共用这一输入接口。联动与单测的轴分配、UART1 切换字符见 [双板应用入口](../Applacation/README.md)。上板 `cboard_upper` 的折叠轴观察须通过[云台测试配置](../Test/Gimbal_Test/折叠电机角度检查.md)启用。
 
-接收快照包含 SA、SB、SC、SD，控制来源和功能矩阵见 [远程控制接口速查表](../Applacation/远程控制接口速查表.md)。
+接收快照包含 SA、SB、SC、SD，控制来源和功能矩阵见 [远程控制接口速查表](../Applacation/Remote_Control/远程控制接口速查表.md)。

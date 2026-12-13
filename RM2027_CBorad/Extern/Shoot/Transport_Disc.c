@@ -9,8 +9,7 @@
 #include "PID.h"
 #include "Remote_Control_test.h"
 #include "Common/CAN_Tx.h"
-#include "OperatingMode.h"
-#include "Classic/Chassis_Wheels.h"
+#include "Remote_Control/OperatingMode.h"
 
 #define DISC_ROTOR_RPM       190.0f  /* 试转目标，按 19:1 换算为输出轴 10 rpm。 */
 #define DISC_CURRENT_LIMIT   800.0f  /* C610 原始给定，800 对应 0.8 A。 */
@@ -101,7 +100,7 @@ void Disc_TestPoll(void)
     lastPoll = now;
     RemoteControlTest_InputTypeDef input;
     bool selected = RemoteControlTest_Read(&input) && input.SC == 1U;
-    if (!selected || !fresh || Classic_TestKeyboardOverride() || !LowerMode_Allows(LOWER_DISC) || elapsed > DISC_FEEDBACK_MS)
+    if (!selected || !fresh || LowerControl_Read()->Source != CONTROL_RADIO || !LowerMode_Allows(LOWER_DISC) || elapsed > DISC_FEEDBACK_MS)
     {
       armed = false;
     }
@@ -143,4 +142,28 @@ void Disc_TestPoll(void)
     requestedCurrent = 0;
   }
 }
+/** @brief 撤销旧的连续转动请求，向 C610 提交零电流。 */
+void Disc_Stop(void)
+{
+  if (disc.CAN == NULL) return;
+  armed = false;
+  awaitingSubmit = false;
+  requestedCurrent = 0;
+  PID_Reset(&speedPI);
+  TestCAN_TxPoll();
+  if (transmission.Pending && queuedCurrent != 0) TestCAN_Abort(&transmission);
+  static uint32_t lastStopTick;
+  uint32_t now = HAL_GetTick();
+  if (now - lastStopTick < DISC_PERIOD_MS) return;
+  CAN_TxHeaderTypeDef header = {
+    .StdId = disc.CommandID, .IDE = CAN_ID_STD, .RTR = CAN_RTR_DATA, .DLC = 8U
+  };
+  const uint8_t data[8] = {0};
+  if (TestCAN_Send(disc.CAN, &header, data, &transmission) == HAL_OK)
+  {
+    queuedCurrent = 0;
+    lastStopTick = now;
+  }
+}
+
 #endif

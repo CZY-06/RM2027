@@ -30,9 +30,14 @@
 #include "Board_Config.h"
 #include "Remote_Control_test.h"
 #if RM2027_BOARD_ROLE == RM2027_ROLE_LOWER
-#include "LowerBoard.h"
+#include "Board/LowerBoard.h"
 #else
+#include "Board/UpperBoard.h"
+#if defined(RM2027_FOLD_OBSERVE_TEST)
 #include "Gimbal/Gimbal_App.h"
+#elif defined(RM2027_SHOOT_TEST)
+#include "Shoot_Observe.h"
+#endif
 #endif
 
 /* USER CODE END Includes */
@@ -110,7 +115,14 @@ int main(void)
   if (RemoteControlTest_Init(&huart3, RC_ET08) != HAL_OK) Error_Handler();
   if (LowerBoard_Init(&hcan2) != HAL_OK) Error_Handler();
 #else
+#if !defined(RM2027_FOLD_OBSERVE_TEST)
+  if (UpperBoard_Init(&hcan1) != HAL_OK) Error_Handler();
+#endif
+#if defined(RM2027_FOLD_OBSERVE_TEST)
   if (GimbalApp_Init(&hcan2, &huart1) != HAL_OK) Error_Handler();
+#elif defined(RM2027_SHOOT_TEST)
+  if (ShootObserve_Init(&hcan2, &huart1) != HAL_OK) Error_Handler();
+#endif
 #endif
 
   /* USER CODE END 2 */
@@ -125,7 +137,14 @@ int main(void)
 #if RM2027_BOARD_ROLE == RM2027_ROLE_LOWER
     LowerBoard_Poll();
 #else
+#if !defined(RM2027_FOLD_OBSERVE_TEST)
+    UpperBoard_Poll();
+#endif
+#if defined(RM2027_FOLD_OBSERVE_TEST)
     GimbalApp_Poll(false);
+#elif defined(RM2027_SHOOT_TEST)
+    ShootObserve_Poll();
+#endif
 #endif
   }
   /* USER CODE END 3 */

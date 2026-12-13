@@ -4,7 +4,7 @@
   */
 #include "Classic/Chassis_Wheels.h"
 #include "Remote_Control_test.h"
-#include "OperatingMode.h"
+#include "Remote_Control/OperatingMode.h"
 #include "Gimbal/Yaw_Axis.h"
 #include "Board_Config.h"
 #include "can.h"
@@ -79,11 +79,14 @@ void ClassicDiagnostics_Poll(void)
     static const char *const names[] = {"ALL", "CHASSIS", "YAW", "DISC"};
     static const char *const sources[] = {"OFF", "RADIO", "KEYBOARD"};
     int n = snprintf(line + count, sizeof(line) - (size_t)count,
-                     "LOWER mode=%s source=%s ready=%u A=%u B=%u C=%u D=%u CH5=%u CH6=%u spin=%u\r\n",
+                     "LOWER mode=%s source=%s ready=%u A=%u B=%u C=%u D=%u CH5=%u CH6=%u spin=%u raised=%u friction=%u feed=%u event=%u\r\n",
                      names[LowerMode_Get()], sources[LowerControl_Read()->Source],
                      (unsigned)LowerControl_Read()->Ready, input.SA, input.SB, input.SC, input.SD,
                      input.Receiver.Input.ET08.Raw[4], input.Receiver.Input.ET08.Raw[5],
-                     (unsigned)LowerControl_Read()->Spin);
+                     (unsigned)LowerControl_Read()->Spin,
+                     (unsigned)LowerControl_Read()->Raised,
+                     (unsigned)LowerControl_Read()->FrictionRequested,
+                     LowerControl_Read()->FeedCount, LowerControl_Read()->FeedSequence);
     if (n < 0 || (size_t)n >= sizeof(line) - (size_t)count) return;
     count += n;
     n = Gimbal_YawFormat(line + count, sizeof(line) - (size_t)count);

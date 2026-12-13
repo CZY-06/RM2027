@@ -54,6 +54,7 @@ static bool UpdateInput(RemoteControlTest_InputTypeDef *input)
     input->Forward = StickFraction(rc->LeftY);
     input->Left = StickFraction(rc->LeftX);
     input->Turn = StickFraction(rc->RightX);
+    input->Pitch = StickFraction(rc->RightY);
     if (rc->SaSb <= 5U)
     {
       input->SA = rc->SaSb < 3U ? 0U : 2U;
@@ -71,6 +72,7 @@ static bool UpdateInput(RemoteControlTest_InputTypeDef *input)
     input->Forward = StickFraction(rc->LeftY);
     input->Left = -StickFraction(rc->LeftX);
     input->Turn = -StickFraction(rc->RightX);
+    input->Pitch = StickFraction(rc->RightY);
   }
   return true;
 }

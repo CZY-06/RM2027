@@ -9,6 +9,7 @@
 
 HAL_StatusTypeDef Disc_TestInit(CAN_HandleTypeDef *can);
 void Disc_TestPoll(void);
+void Disc_Stop(void);
 void Disc_ParseFeedback(const CAN_RxHeaderTypeDef *header, const uint8_t data[8]);
 
 #endif /* DISC_TEST_H */

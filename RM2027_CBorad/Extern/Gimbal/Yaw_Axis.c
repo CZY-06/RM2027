@@ -7,6 +7,7 @@
 #include "Common/CAN_Tx.h"
 #include "Remote_Control_test.h"
 #include "Board_Config.h"
+#include "Remote_Control/OperatingMode.h"
 #include <math.h>
 #include <string.h>
 
@@ -285,9 +286,10 @@ void Gimbal_YawTestPoll(bool keyboardOverride)
   __set_PRIMASK(mask);
 
   uint8_t combined = input.Receiver.Input.ET08.SaSb;
-  bool selected = input.SB == 1U;
+  const Lower_ControlTypeDef *control = LowerControl_Read();
+  bool selected = LowerMode_Allows(LOWER_YAW);
   int raw = input.Receiver.Input.ET08.RightX;
-  bool centred = input.Turn == 0.0f;
+  bool centred = control->Yaw == 0.0f;
   float measuredPosition = ((float)positionRaw / 65535.0f * 2.0f - 1.0f) * range.PositionMaxRad;
   gimbal_yaw_status.PositionRad = measuredPosition;
   gimbal_yaw_status.ParametersReady = parametersReady;
@@ -382,7 +384,7 @@ void Gimbal_YawTestPoll(bool keyboardOverride)
   }
   else if (gimbal_yaw_status.Phase == YAW_TEST_RUNNING && !centred)
   {
-    rate = input.Turn * fminf(YAW_MAX_RADPS, range.VelocityMaxRadps) * YAW_DIRECTION;
+    rate = control->Yaw * fminf(YAW_MAX_RADPS, range.VelocityMaxRadps) * YAW_DIRECTION;
     uint32_t stepMs = now - lastSetpointTick;
     if (stepMs > YAW_SEND_MS)
     {

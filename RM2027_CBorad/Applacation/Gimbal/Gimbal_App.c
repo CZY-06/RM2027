@@ -7,7 +7,7 @@
 #if RM2027_BOARD_ROLE == RM2027_ROLE_LOWER
 #include "Gimbal/Yaw_Axis.h"
 #elif defined(RM2027_FOLD_OBSERVE_TEST)
-#include "Fold_Observe.h"
+#include "Gimbal_Observe.h"
 #endif
 
 /**

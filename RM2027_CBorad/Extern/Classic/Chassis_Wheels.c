@@ -4,7 +4,7 @@
   */
 #include "Classic/Chassis_Wheels.h"
 #include "Board_Config.h"
-#include "OperatingMode.h"
+#include "Remote_Control/OperatingMode.h"
 #include "3508_Driver.h"
 #include "OmniWheel.h"
 #include "Remote_Control_test.h"

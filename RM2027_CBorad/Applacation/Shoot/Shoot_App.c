@@ -25,6 +25,7 @@ HAL_StatusTypeDef ShootApp_Init(CAN_HandleTypeDef *can)
   */
 void ShootApp_Poll(void)
 {
-  Disc_TestPoll();
+  /* 单球角度尚待实测，输入层已保存 1/4 球请求，当前维持零电流。 */
+  Disc_Stop();
 }
 #endif

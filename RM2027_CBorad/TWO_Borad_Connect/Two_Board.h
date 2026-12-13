@@ -1,0 +1,84 @@
+/**
+  * @file    Two_Board.h
+  * @brief   上下 C 板 CAN1 控制意图与通信状态。
+  */
+#ifndef TWO_BOARD_H
+#define TWO_BOARD_H
+
+#include "stm32f4xx_hal.h"
+#include <stdbool.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef enum
+{
+  TWO_BOARD_LOWER = 1,
+  TWO_BOARD_UPPER = 2
+} TwoBoard_RoleTypeDef;
+
+typedef enum
+{
+  TWO_BOARD_FOLD_NONE,
+  TWO_BOARD_FOLD_DOWN,
+  TWO_BOARD_FOLD_UP
+} TwoBoard_FoldTypeDef;
+
+typedef struct
+{
+  CAN_HandleTypeDef *CAN;      /*!< 两块板互连的 CAN1。 */
+  TwoBoard_RoleTypeDef Role;   /*!< 本板角色。 */
+  uint32_t TimeoutMs;          /*!< 对端报文有效时间，默认 100 ms。 */
+} TwoBoard_InitTypeDef;
+
+typedef struct
+{
+  bool Enabled;               /*!< 下板输入来源已就绪且无急停。 */
+  bool PitchEnabled;          /*!< 上板已升起且允许俯仰控制。 */
+  bool FrictionEnabled;       /*!< B 上位且实际已升起时的摩擦轮请求。 */
+  int16_t PitchPermille;       /*!< 右杆纵向比例，-1000 至 1000。 */
+  TwoBoard_FoldTypeDef Fold;   /*!< D 下位折叠、上位升起，无请求为 NONE。 */
+  uint8_t FeedCount;           /*!< 1 球或 4 球请求，动作执行待标定。 */
+  uint8_t Source;              /*!< 0 禁控、1 遥控、2 键盘。 */
+} TwoBoard_CommandTypeDef;
+
+typedef struct
+{
+  bool Raised;             /*!< 已根据实测限位确认升起完成。 */
+  bool FrictionReady;      /*!< 已根据实测转速确认摩擦轮就绪。 */
+  uint8_t MotorMask;       /*!< 折叠、俯仰、右轮、左轮分别对应位 0 至 3。 */
+} TwoBoard_StatusTypeDef;
+
+typedef struct
+{
+  TwoBoard_InitTypeDef Init;
+  TwoBoard_CommandTypeDef Command; /*!< 本地下发或接收到的意图。 */
+  uint32_t LastRxTick;
+  uint32_t LastTxTick;
+  uint32_t ReceivedFrames;
+  uint32_t QueuedFrames;
+  uint32_t TxErrors;
+  TwoBoard_StatusTypeDef LocalStatus; /*!< 本板实际状态，初始均为 false/0。 */
+  TwoBoard_StatusTypeDef PeerStatus;  /*!< 对端实际状态，使用前应检查在线。 */
+  uint8_t PeerMotorMask;        /*!< 上板报告的在线位图。当前上板未采样时为 0。 */
+  uint8_t Sequence;
+} TwoBoard_HandleTypeDef;
+
+void TwoBoard_StructInit(TwoBoard_InitTypeDef *config);
+HAL_StatusTypeDef TwoBoard_Init(TwoBoard_HandleTypeDef *handle,
+                                const TwoBoard_InitTypeDef *config);
+HAL_StatusTypeDef TwoBoard_SetCommand(TwoBoard_HandleTypeDef *handle,
+                                      const TwoBoard_CommandTypeDef *command);
+void TwoBoard_Poll(TwoBoard_HandleTypeDef *handle);
+HAL_StatusTypeDef TwoBoard_SetStatus(TwoBoard_HandleTypeDef *handle,
+                                     const TwoBoard_StatusTypeDef *status);
+bool TwoBoard_ReadStatus(const TwoBoard_HandleTypeDef *handle, TwoBoard_StatusTypeDef *status);
+bool TwoBoard_Online(const TwoBoard_HandleTypeDef *handle);
+bool TwoBoard_ReadCommand(const TwoBoard_HandleTypeDef *handle,
+                           TwoBoard_CommandTypeDef *command);
+
+#ifdef __cplusplus
+}
+#endif
+#endif /* TWO_BOARD_H */

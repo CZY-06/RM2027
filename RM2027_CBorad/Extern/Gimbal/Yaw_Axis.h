@@ -18,7 +18,7 @@ typedef enum
 
 typedef struct
 {
-  uint8_t Selected;          /*!< SB 中档时为 1，右摇杆横向交给 Yaw。 */
+  uint8_t Selected;          /*!< 本轮输入已就绪且允许 Yaw 时为 1。 */
   uint8_t Online;            /*!< Yaw 反馈在 100 ms 内有效。 */
   uint8_t RemoteOnline;      /*!< 遥控器输入有效。 */
   uint8_t Armed;             /*!< 选中 Yaw 后右杆已经回中。 */

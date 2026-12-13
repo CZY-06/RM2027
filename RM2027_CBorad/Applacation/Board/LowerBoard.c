@@ -11,16 +11,26 @@
 #include "Classic/Chassis_Wheels.h"
 #include "Gimbal/Yaw_Axis.h"
 #include "Shoot/Transport_Disc.h"
-#include "OperatingMode.h"
+#include "Remote_Control/OperatingMode.h"
 #include "usart.h"
+#include "can.h"
+#include "Two_Board.h"
+#if defined(RM2027_SHOOT_TEST)
+#include "Shoot_Lower.h"
+#endif
 
 static CAN_HandleTypeDef *bus;
+static TwoBoard_HandleTypeDef lowerLink;
 
 /** @brief 三个模块先绑定句柄并配置各自的过滤器，最后统一启动 CAN2。 */
 HAL_StatusTypeDef LowerBoard_Init(CAN_HandleTypeDef *can)
 {
+#if defined(RM2027_SHOOT_TEST)
+  if (bus != NULL || can == NULL || ShootApp_Init(can) != HAL_OK)
+#else
   if (bus != NULL || can == NULL || ClassicApp_Init(can) != HAL_OK ||
       GimbalApp_Init(can, &huart1) != HAL_OK || ShootApp_Init(can) != HAL_OK)
+#endif
   {
     return HAL_ERROR;
   }
@@ -32,7 +42,11 @@ HAL_StatusTypeDef LowerBoard_Init(CAN_HandleTypeDef *can)
     bus = NULL;
     return HAL_ERROR;
   }
-  return HAL_OK;
+  TwoBoard_InitTypeDef config;
+  TwoBoard_StructInit(&config);
+  config.CAN = &hcan1;
+  config.Role = TWO_BOARD_LOWER;
+  return TwoBoard_Init(&lowerLink, &config);
 }
 
 void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *can)
@@ -43,9 +57,14 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *can)
   {
     if (HAL_CAN_GetRxMessage(can, CAN_RX_FIFO0, &header, data) != HAL_OK) break;
     if (header.IDE != CAN_ID_STD || header.RTR != CAN_RTR_DATA || header.DLC != 8U) continue;
-    Classic_ParseFeedback(&header, data);
     Disc_ParseFeedback(&header, data);
+#if defined(RM2027_SHOOT_TEST)
+    ShootTest_ParseFeedback(&header, data);
+#endif
+#if !defined(RM2027_SHOOT_TEST)
+    Classic_ParseFeedback(&header, data);
     Gimbal_YawParseFeedback(can, &header, data);
+#endif
   }
 }
 
@@ -54,11 +73,32 @@ void LowerBoard_Poll(void)
   RemoteControlTest_InputTypeDef input;
   RemoteControlTest_Poll();
   (void)RemoteControlTest_Read(&input);
+  TwoBoard_StatusTypeDef status;
+  bool peerOnline = TwoBoard_ReadStatus(&lowerLink, &status);
+  LowerControl_SetUpperState(peerOnline, status.Raised, status.FrictionReady);
   LowerMode_Poll(&input);
+  const Lower_ControlTypeDef *control = LowerControl_Read();
+  bool enabled = control->Ready && !control->Stop;
+  TwoBoard_CommandTypeDef command = {
+    .Enabled = enabled,
+    .PitchEnabled = enabled && control->Raised && control->RaiseRequested && LowerMode_Allows(LOWER_YAW),
+    .PitchPermille = (int16_t)(control->Pitch * 1000.0f),
+    .Fold = control->RaiseRequested ? TWO_BOARD_FOLD_UP : TWO_BOARD_FOLD_DOWN,
+    .FrictionEnabled = control->FrictionRequested,
+    .FeedCount = control->FeedCount,
+    .Source = control->Source
+  };
+  (void)TwoBoard_SetCommand(&lowerLink, &command);
+  TwoBoard_Poll(&lowerLink);
+#if !defined(RM2027_SHOOT_TEST)
   ClassicApp_Poll();
-  bool override = ClassicApp_KeyboardOverride();
-  GimbalApp_Poll(override || !LowerMode_Allows(LOWER_YAW));
+  GimbalApp_Poll(!LowerMode_Allows(LOWER_YAW));
+#endif
   ShootApp_Poll();
+#if defined(RM2027_SHOOT_TEST)
+  ShootTest_Report();
+#else
   ClassicApp_Report();
+#endif
 }
 #endif

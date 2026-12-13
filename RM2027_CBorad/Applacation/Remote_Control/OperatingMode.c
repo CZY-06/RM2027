@@ -1,0 +1,241 @@
+/**
+  * @file    OperatingMode.c
+  * @brief   A 选择遥控或键鼠，B/C/D 生成底盘、云台和 Shoot 输入意图。
+  */
+#include "Remote_Control/OperatingMode.h"
+#include <stdlib.h>
+#include <string.h>
+
+static Lower_ModeTypeDef mode = LOWER_ALL;
+static Lower_ControlTypeDef control;
+static uint32_t lastKeyTick, lastMouseTick, changeTick;
+static bool wheelRequest, upperOnline, upperRaised, upperFrictionReady;
+static bool cReleased;
+static uint8_t previousC = ET08_SWITCH_UNKNOWN;
+static uint8_t candidateC = ET08_SWITCH_UNKNOWN;
+static uint32_t cChangeTick;
+static float mouseYaw, mousePitch;
+static char mouseFrame[24];
+static unsigned mouseLength;
+static bool mouseReceiving;
+
+const Lower_ControlTypeDef *LowerControl_Read(void) { return &control; }
+Lower_ModeTypeDef LowerMode_Get(void) { return mode; }
+
+/** @brief 上板状态来自带超时校验的 CAN1 接收结果。 */
+void LowerControl_SetUpperState(bool online, bool raised, bool frictionReady)
+{
+  upperOnline = online;
+  upperRaised = online && raised;
+  upperFrictionReady = online && frictionReady;
+}
+
+void LowerControl_CancelKey(void)
+{
+  control.Key = 0U;
+  control.WaitKey = true;
+  wheelRequest = false;
+  mouseYaw = mousePitch = 0.0f;
+}
+
+bool LowerControl_TakeWheelTest(void)
+{
+  bool requested = wheelRequest;
+  wheelRequest = false;
+  return requested && control.Ready && control.Source == CONTROL_KEYBOARD;
+}
+
+bool LowerMode_Allows(Lower_ModeTypeDef module)
+{
+  return control.Ready && !control.Stop && (mode == LOWER_ALL || mode == module);
+}
+
+static void ReleaseControl(uint32_t now)
+{
+  control.Ready = false;
+  LowerControl_CancelKey();
+  cReleased = false;
+  control.FeedCount = 0U;
+  mouseReceiving = false;
+  changeTick = now;
+}
+
+/* 鼠标报文 @x,y\n，x/y 是归一化比例乘 1000，单次报文最多保持 100 ms。 */
+static void ParseMouse(uint8_t byte, uint32_t now)
+{
+  if (byte == '@')
+  {
+    mouseLength = 0U;
+    mouseReceiving = true;
+    lastMouseTick = now;
+    return;
+  }
+  if (!mouseReceiving) return;
+  if (byte == '\n')
+  {
+    mouseReceiving = false;
+    mouseFrame[mouseLength] = 0;
+    char *end;
+    long x = strtol(mouseFrame, &end, 10);
+    if (end == mouseFrame || *end != ',') return;
+    char *yStart = end + 1;
+    long y = strtol(yStart, &end, 10);
+    if (end == yStart || *end != 0 || x < -1000 || x > 1000 || y < -1000 || y > 1000) return;
+    if (control.Source == CONTROL_KEYBOARD && control.Ready && !control.Stop && !control.WaitKey)
+    {
+      mouseYaw = x * 0.001f;
+      mousePitch = y * 0.001f;
+      lastMouseTick = now;
+    }
+    return;
+  }
+  if (mouseLength + 1U >= sizeof(mouseFrame))
+  {
+    mouseReceiving = false;
+    return;
+  }
+  mouseFrame[mouseLength++] = (char)byte;
+}
+
+static void PollKeyboard(uint32_t now)
+{
+  uint32_t status = USART1->SR;
+  if (!(status & (USART_SR_RXNE | USART_SR_ORE | USART_SR_FE | USART_SR_NE))) return;
+  uint8_t key = (uint8_t)USART1->DR;
+  control.LastKey = key;
+  control.KeyCount++;
+  if (status & (USART_SR_ORE | USART_SR_FE | USART_SR_NE))
+  {
+    control.KeyErrors++;
+    mouseReceiving = false;
+    LowerControl_CancelKey();
+    return;
+  }
+  if (key == '!')
+  {
+    control.Stop = true;
+    ReleaseControl(now);
+    return;
+  }
+  if (key == '@' || mouseReceiving)
+  {
+    ParseMouse(key, now);
+    return;
+  }
+  if (key == 'x')
+  {
+    control.Stop = false;
+    control.Key = 0U;
+    control.WaitKey = false;
+    wheelRequest = false;
+    return;
+  }
+  if (control.Source == CONTROL_OFF || control.Stop) return;
+  Lower_ModeTypeDef next = mode;
+  switch (key)
+  {
+    case 'A': next = LOWER_ALL; break;
+    case 'C': next = LOWER_CHASSIS; break;
+    case 'G': next = LOWER_YAW; break;
+    case 'D': next = LOWER_DISC; break;
+    default: break;
+  }
+  if (next != mode)
+  {
+    mode = next;
+    ReleaseControl(now);
+    return;
+  }
+  if (control.Source != CONTROL_KEYBOARD || !LowerMode_Allows(LOWER_CHASSIS) || control.WaitKey) return;
+  if (key == '1' && control.Key == 0U) wheelRequest = true;
+  if (key != 0U && strchr("wsadqe", key) != NULL)
+  {
+    control.Key = key;
+    lastKeyTick = now;
+  }
+}
+
+/** @brief 每轮生成统一输入，吐球只在 C 档位发生有效变化时请求一次。 */
+void LowerMode_Poll(const RemoteControlTest_InputTypeDef *input)
+{
+  uint32_t now = HAL_GetTick();
+  Control_SourceTypeDef source = CONTROL_OFF;
+  bool valid = input->Receiver.Online && input->Receiver.Protocol == RC_ET08 &&
+      input->SB <= 2U && input->SC <= 2U && (input->SD == 0U || input->SD == 2U);
+  if (valid && input->SA == 0U) source = CONTROL_RADIO;
+  if (valid && input->SA == 2U) source = CONTROL_KEYBOARD;
+  if (source != control.Source)
+  {
+    control.Source = source;
+    ReleaseControl(now);
+  }
+  if (mouseReceiving && now - lastMouseTick >= 100U) mouseReceiving = false;
+  PollKeyboard(now);
+  if (control.Key && now - lastKeyTick >= 150U) LowerControl_CancelKey();
+  if (now - lastMouseTick >= 100U) mouseYaw = mousePitch = 0.0f;
+  bool centred = input->Forward == 0.0f && input->Left == 0.0f &&
+                  input->Turn == 0.0f && input->Pitch == 0.0f;
+  if (source != CONTROL_OFF && !control.Stop && now - changeTick >= 50U &&
+      ((source == CONTROL_RADIO && centred) || (source == CONTROL_KEYBOARD && !control.WaitKey)))
+  {
+    control.Ready = true;
+  }
+
+  control.Forward = control.Left = control.Turn = 0.0f;
+  control.Yaw = control.Pitch = 0.0f;
+  control.Spin = control.RaiseRequested = control.FrictionRequested = false;
+  control.Raised = upperOnline && upperRaised;
+  control.FrictionReady = upperOnline && upperFrictionReady;
+  bool active = control.Ready && !control.Stop;
+  control.RaiseRequested = active && input->SD == 0U;
+  if (active && LowerMode_Allows(LOWER_YAW))
+  {
+    control.Yaw = source == CONTROL_RADIO ? input->Turn : mouseYaw;
+    if (control.RaiseRequested && control.Raised)
+    {
+      control.Pitch = source == CONTROL_RADIO ? input->Pitch : mousePitch;
+    }
+  }
+  if (active && LowerMode_Allows(LOWER_CHASSIS))
+  {
+    if (source == CONTROL_RADIO)
+    {
+      control.Forward = input->Forward;
+      control.Left = input->Left;
+    }
+    else
+    {
+      control.Forward = (control.Key == 'w') - (control.Key == 's');
+      control.Left = (control.Key == 'a') - (control.Key == 'd');
+      control.Turn = (control.Key == 'q') - (control.Key == 'e');
+    }
+    control.Spin = input->SB == 0U;
+    if (control.Spin) control.Turn = 1.0f;
+  }
+  bool shootAllowed = active && LowerMode_Allows(LOWER_DISC) &&
+      input->SB == 0U && control.RaiseRequested && control.Raised;
+  control.FrictionRequested = shootAllowed;
+  if (candidateC != input->SC)
+  {
+    candidateC = input->SC;
+    cChangeTick = now;
+  }
+  bool stableC = now - cChangeTick >= 50U;
+  bool feedAllowed = shootAllowed && control.FrictionReady;
+  if (!feedAllowed)
+  {
+    cReleased = false;
+    control.FeedCount = 0U;
+  }
+  else if (stableC && input->SC == 2U)
+  {
+    cReleased = true;
+    control.FeedCount = 0U;
+  }
+  else if (stableC && cReleased && input->SC != previousC)
+  {
+    control.FeedCount = input->SC == 1U ? 1U : 4U;
+    control.FeedSequence++;
+  }
+  if (stableC) previousC = input->SC;
+}

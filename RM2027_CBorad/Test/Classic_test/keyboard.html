@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>C 板底盘键控</title>
+<title>C 板键盘鼠标控制</title>
 <style>
 body{font:18px system-ui,sans-serif;max-width:96rem;margin:2rem auto;padding:1rem;color:#162937}
 .layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2rem;align-items:start}
@@ -12,11 +12,12 @@ aside{border-left:1px solid #d9e1e6;padding-left:2rem}
 </style>
 <main class="layout">
 <section>
-<h1>C 板底盘键控</h1>
+<h1>C 板键盘鼠标控制</h1>
 <button id="connect">连接串口</button>
+<button id="mouse" disabled>捕获鼠标控制云台</button>
 <p id="status" role="status">未连接</p>
 <dl><dt>W / S</dt><dd>前进 / 后退</dd><dt>A / D</dt><dd>左移 / 右移</dd><dt>Q / E</dt><dd>左旋 / 右旋</dd></dl>
-<p>按住一个运动键，四轮持续运行。松开运动键先停车，摇杆回中后可接管。方向键控优先于摇杆，按住空格禁止两路运动。</p>
+<p>A 拨杆下位选择键盘鼠标，上位选择遥控。W/S/A/D 平移，Q/E 为手动底盘旋转。点击捕获鼠标后移动鼠标控制云台方向，Esc 退出；俯仰需要上板确认云台已升起。按住空格急停。</p>
 <p>当前固件平移请求为 1.00 m/s，旋转请求为 3.00 rad/s，遥控器满杆使用相同速度。速度由固件中的 TARGET_MPS 和 TARGET_YAW_RADPS 设置，重新编译烧录后生效。</p>
 <p>驾驶从第一周期使用四轮独立 PI 速度闭环，Kp=8、Ki=10，每轮电流给定限幅 ±10000，积分项限幅 ±3000。当前参数按底盘悬空、未安装云台设置。</p>
 <h2>单轮起转测试</h2>
@@ -44,6 +45,8 @@ const names = {w:'前进',s:'后退',a:'左移',d:'右移',q:'左旋',e:'右旋'
 const pressed = new Set();
 let writer, port, busy=false, last='';
 let reader;
+let mouseX = 0, mouseY = 0;
+const mouseButton = document.querySelector("#mouse");
 let pendingAction = '';
 let testCapture = null;
 async function readFeedback() {
@@ -92,7 +95,7 @@ function command() {
   if (pressed.has('!') || pressed.size > 1) return '!';
   return pressed.size ? [...pressed][0] : 'x';
 }
-function clearKeys() { pressed.clear(); void send(); }
+function clearKeys() { pressed.clear(); mouseX = mouseY = 0; void send(); }
 async function send() {
   if (!writer || busy) return;
   const key = pendingAction || command();
@@ -104,7 +107,14 @@ async function send() {
       testFeedback.textContent = '等待测试指令发出后的板端回传…';
       testCaptureStatus.textContent = '正在收集 · 0 / 6 行';
     }
-    await writer.write(Uint8Array.of(key.charCodeAt(0)));
+    let packet = key;
+    if (key !== '!' && key !== '1' && document.pointerLockElement === document.body) {
+      const yaw = Math.max(-1000, Math.min(1000, Math.round(mouseX * 20)));
+      const pitch = Math.max(-1000, Math.min(1000, Math.round(-mouseY * 20)));
+      mouseX = mouseY = 0;
+      packet += '@' + yaw + ',' + pitch + '\n';
+    }
+    await writer.write(new TextEncoder().encode(packet));
     last=key;
     display.textContent='串口已发送 · '+(names[key] || '右前单轮测试');
   } catch (err) {
@@ -112,6 +122,8 @@ async function send() {
     pressed.clear(); writer.releaseLock(); writer=null;
     try { if (reader) await reader.cancel(); await port.close(); } catch {}
     display.textContent='串口断开 · '+err.message; connect.disabled=false;
+    mouseButton.disabled=true;
+    if (document.pointerLockElement) document.exitPointerLock();
     document.querySelector('#single').disabled=true;
     document.querySelector('#stop').disabled=true;
   } finally { busy=false; }
@@ -125,6 +137,7 @@ connect.onclick=async()=>{
     port=await navigator.serial.requestPort();
     await port.open({baudRate:115200,dataBits:8,stopBits:1,parity:'none',flowControl:'none'});
     writer=port.writable.getWriter(); void readFeedback(); clearKeys();
+    mouseButton.disabled=false;
     document.querySelector('#single').disabled=false;
     document.querySelector('#stop').disabled=false;
   } catch(err) {display.textContent=err.message;connect.disabled=false;}
@@ -139,6 +152,24 @@ document.querySelector('#stop').onclick=()=>{
   pendingAction='!';
   void send();
 };
+mouseButton.onclick = async () => {
+  if (!writer) return;
+  try {
+    await document.body.requestPointerLock();
+  } catch (err) {
+    display.textContent = '鼠标捕获失败 · ' + err.message;
+  }
+};
+document.addEventListener('mousemove', event => {
+  if (document.pointerLockElement === document.body) {
+    mouseX += event.movementX;
+    mouseY += event.movementY;
+  }
+});
+document.addEventListener('pointerlockchange', () => {
+  mouseX = mouseY = 0;
+  if (!document.pointerLockElement) clearKeys();
+});
 window.onkeydown=e=>{
   if (!writer || e.repeat) return;
   const k=e.key.toLowerCase();
@@ -148,7 +179,7 @@ window.onkeydown=e=>{
   if (k in names && k!=='x') { e.preventDefault(); pressed.add(k); void send(); }
 };
 window.onkeyup=e=>{ if(pressed.delete(e.key===' ' ? '!' : e.key.toLowerCase())) void send(); };
-window.onblur=clearKeys;
+window.onblur=()=>{ if(document.pointerLockElement) document.exitPointerLock(); clearKeys(); };
 document.onvisibilitychange=()=>{if(document.hidden) clearKeys();};
 window.onpagehide=clearKeys;
 setInterval(send,50);

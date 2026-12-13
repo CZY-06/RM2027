@@ -9,4 +9,4 @@
 | `ClassicApp_KeyboardOverride()` | 返回键盘、单轮测试或急停是否接管 | 读取本测试的输入接管状态 |
 | `ClassicApp_Report()` | 无参数 | 在底盘轮询之后输出文本诊断或 JustFloat 波形 |
 
-车轮闭环、轮序和转向配置见 [Chassis_Wheels.c](../../Extern/Classic/Chassis_Wheels.c)。串口文本字段见 [Classic_Diagnostics.c](../../Applacation/Diagnostics/Classic_Diagnostics.c)。键控页面保留在 [keyboard.html](../../Test/Classic_test/keyboard.html)。
+车轮闭环、轮序和转向配置见 [Chassis_Wheels.c](../../Extern/Classic/Chassis_Wheels.c)。串口文本字段见 [Classic_Diagnostics.c](../../Letter/Classic_Diagnostics.c)。键控页面保留在 [keyboard.html](../../Test/Classic_test/keyboard.html)。
