@@ -50,4 +50,4 @@
 
 双板 CAN1 周期意图、心跳和超时接口见 [TWO_Borad_Connect](TWO_Borad_Connect/TWO_Borad_Connect接口速查表.md)。上板电机待测配置见 [上板电机接口速查表](Test/Upper_Board/上板电机接口速查表.md)。
 
-折叠轴外层角度 P 环的试运行配置见 [折叠角度环测试](Test/Gimbal_Test/折叠角度环测试接口速查表.md)。
+底盘和云台并行的联调构建与按键见[遥控云台桥接](Test/Gimbal_Test/遥控云台桥接接口速查表.md)。颈部 PI 与下巴随动参数见 [折叠角度环测试](Test/Gimbal_Test/折叠角度环测试接口速查表.md)。

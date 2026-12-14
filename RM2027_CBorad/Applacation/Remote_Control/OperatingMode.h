@@ -16,7 +16,7 @@ typedef struct
   float Forward, Left, Turn;    /*!< 分配给底盘的三轴，范围 -1 至 1。 */
   bool Spin;                   /*!< B 上位的底盘自转请求。 */
   float Yaw, Pitch;             /*!< 遥控右杆或鼠标的云台输入比例。 */
-  bool RaiseRequested;         /*!< D 上位请求升起；D 下位请求折叠。 */
+  bool RaiseRequested;         /*!< D 上位升起、下位折叠，中间档沿用最近的端点请求。 */
   bool Raised;                 /*!< 上板在线并反馈云台实际已升起。 */
   bool FrictionRequested;      /*!< B 上位且已升起时请求摩擦轮。 */
   bool FrictionReady;          /*!< 上板在线并反馈摩擦轮转速就绪。 */

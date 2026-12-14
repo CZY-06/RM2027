@@ -10,7 +10,7 @@ static Lower_ModeTypeDef mode = LOWER_ALL;
 static Lower_ControlTypeDef control;
 static uint32_t lastKeyTick, lastMouseTick, changeTick;
 static bool wheelRequest, upperOnline, upperRaised, upperFrictionReady;
-static bool cReleased;
+static bool cReleased, lastRaiseRequested;
 static uint8_t previousC = ET08_SWITCH_UNKNOWN;
 static uint8_t candidateC = ET08_SWITCH_UNKNOWN;
 static uint32_t cChangeTick;
@@ -161,7 +161,7 @@ void LowerMode_Poll(const RemoteControlTest_InputTypeDef *input)
   uint32_t now = HAL_GetTick();
   Control_SourceTypeDef source = CONTROL_OFF;
   bool valid = input->Receiver.Online && input->Receiver.Protocol == RC_ET08 &&
-      input->SB <= 2U && input->SC <= 2U && (input->SD == 0U || input->SD == 2U);
+      input->SB <= 2U;
   if (valid && input->SA == 0U) source = CONTROL_RADIO;
   if (valid && input->SA == 2U) source = CONTROL_KEYBOARD;
   if (source != control.Source)
@@ -187,7 +187,9 @@ void LowerMode_Poll(const RemoteControlTest_InputTypeDef *input)
   control.Raised = upperOnline && upperRaised;
   control.FrictionReady = upperOnline && upperFrictionReady;
   bool active = control.Ready && !control.Stop;
-  control.RaiseRequested = active && input->SD == 0U;
+  /* D/C 共用通道，只在有效端点更新 D，中间档沿用最近一次请求。 */
+  if (valid && (input->SD == 0U || input->SD == 2U)) lastRaiseRequested = input->SD == 0U;
+  control.RaiseRequested = active && lastRaiseRequested;
   if (active && LowerMode_Allows(LOWER_YAW))
   {
     control.Yaw = source == CONTROL_RADIO ? input->Turn : mouseYaw;
@@ -221,7 +223,7 @@ void LowerMode_Poll(const RemoteControlTest_InputTypeDef *input)
     cChangeTick = now;
   }
   bool stableC = now - cChangeTick >= 50U;
-  bool feedAllowed = shootAllowed && control.FrictionReady;
+  bool feedAllowed = shootAllowed && control.FrictionReady && input->SC <= 2U;
   if (!feedAllowed)
   {
     cReleased = false;

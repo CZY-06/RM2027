@@ -15,6 +15,9 @@
 #include "usart.h"
 #include "can.h"
 #include "Two_Board.h"
+#if defined(RM2027_GIMBAL_RC_BRIDGE)
+#include "Gimbal_RC_Bridge.h"
+#endif
 #if defined(RM2027_SHOOT_TEST)
 #include "Shoot_Lower.h"
 #endif
@@ -46,7 +49,11 @@ HAL_StatusTypeDef LowerBoard_Init(CAN_HandleTypeDef *can)
   TwoBoard_StructInit(&config);
   config.CAN = &hcan1;
   config.Role = TWO_BOARD_LOWER;
-  return TwoBoard_Init(&lowerLink, &config);
+  HAL_StatusTypeDef result = TwoBoard_Init(&lowerLink, &config);
+#if defined(RM2027_GIMBAL_RC_BRIDGE)
+  if (result == HAL_OK) GimbalRcBridge_Init(&hcan1);
+#endif
+  return result;
 }
 
 void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *can)
@@ -78,6 +85,9 @@ void LowerBoard_Poll(void)
   LowerControl_SetUpperState(peerOnline, status.Raised, status.FrictionReady);
   LowerMode_Poll(&input);
   const Lower_ControlTypeDef *control = LowerControl_Read();
+#if defined(RM2027_GIMBAL_RC_BRIDGE)
+  GimbalRcBridge_Poll(control);
+#endif
   bool enabled = control->Ready && !control->Stop;
   TwoBoard_CommandTypeDef command = {
     .Enabled = enabled,

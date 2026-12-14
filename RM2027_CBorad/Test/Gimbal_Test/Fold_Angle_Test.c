@@ -21,11 +21,15 @@
 #define DIRECTION_FAULT_RAD 0.12f         /*!< 角度误差比本次最小误差增加此值（rad）时，立即触发反向位移保护。 */
 #define DIRECTION_WINDOW_MS 500U          /*!< 回位观察窗口（ms），每个窗口结束时检查回位量。 */
 #define RETURN_PROGRESS_RAD 0.005f        /*!< 窗口结束时，角度误差须比窗口内最大值至少减小此量（rad）。 */
-#define ACTUAL_SPEED_LIMIT_RADPS 0.60f    /*!< 实测角速度绝对值上限（rad/s），超过即触发超速保护。 */
+#define ACTUAL_SPEED_LIMIT_RADPS 1.50f    /*!< 实测角速度阈值（rad/s），按行程或保持的持续时间判定。 */
 #define MOTION_FEEDFORWARD_NM 1.20f       /*!< 升起动作的前馈转矩幅值上限（N·m），给定值随目标速度变化。 */
 #define FOLD_FEEDFORWARD_NM 1.80f         /*!< 折叠动作的前馈转矩幅值上限（N·m），给定值随目标速度变化。 */
 #define HOLD_KP_FACTOR 1.65f              /*!< 首次到位后，角度环比例增益相对行程增益的倍数。 */
-#define FOLD_SPEED_LIMIT_RADPS 0.15f      /*!< 折叠动作的目标角速度绝对值上限（rad/s）。 */
+#define HOLD_RECOVERY_MAX_RAD 0.45f       /*!< 保持阶段允许的最大位置偏差（rad），超过立即停机。 */
+#define HOLD_RANGE_MARGIN_RAD 0.30f       /*!< 保持阶段两端软限位外的恢复余量（rad）。 */
+#define HOLD_OVERSPEED_MS 120U            /*!< 保持阶段实测超速需持续此时间（ms）才判故障。 */
+#define TRAVEL_OVERSPEED_MS 100U          /*!< 行程阶段超速持续此时间才判故障，过滤起步峰值。 */
+#define FOLD_SPEED_LIMIT_RADPS 0.48f      /*!< 折叠动作的目标角速度绝对值上限（rad/s）。 */
 #define DEVICE_TIMEOUT_TICKS 2000U        /*!< 驱动器 CAN 超时计数，每计数 50 μs，2000 对应 100 ms。 */
 #define REQUIRED_PARAMETERS 31U           /*!< 参数就绪掩码，位 0～4 分别对应模式、PMAX、VMAX、TMAX、TIMEOUT。 */
 
@@ -52,8 +56,8 @@ void FoldAngle_StructInit(FoldAngle_InitTypeDef *config)
 {
   if (config == NULL) return;
   *config = (FoldAngle_InitTypeDef){
-    .FoldRad = -1.003f, .RaisedRad = -2.040f, .Kp = 1.0f,
-    .VelocityLimit = 0.40f, .MotorKd = 5.0f, .PositionTolerance = 0.02f,
+    .FoldRad = -0.958f, .RaisedRad = -2.040f, .Kp = 1.0f,
+    .VelocityLimit = 0.90f, .MotorKd = 5.0f, .PositionTolerance = 0.05f,
     .Ki = 0.30f, .IntegralLimit = 0.06f
   };
 }
@@ -73,6 +77,9 @@ static volatile DM_MITRangeTypeDef range;
 static volatile uint32_t mode, parameterMask, feedbackTick, feedbackCount, deviceTimeout;
 static volatile uint16_t positionRaw, velocityRaw, torqueRaw;
 static volatile uint8_t motorState;
+static volatile uint16_t pitchPositionRaw, pitchVelocityRaw, pitchTorqueRaw;
+static volatile uint32_t pitchFeedbackTick, pitchFeedbackCount;
+static volatile uint8_t pitchState;
 static volatile uint16_t busReceived, busLastID;
 static volatile uint8_t busLastData0, busLastData1;
 static uint32_t diagnosticTick, motionReportTick;
@@ -87,6 +94,9 @@ static float closestError, windowPeakError, previousPosition;
 static uint32_t directionTick;
 static bool watchingDirection;
 static bool havePosition, targetReached;
+static bool pitchEnableSent, foldClearSent, pitchClearSent, pitchTurn;
+static uint32_t overSpeedTick, foldControlTick;
+static bool overSpeedActive;
 
 static bool ValidConfig(const FoldAngle_InitTypeDef *config)
 {
@@ -106,6 +116,11 @@ static void Stop(void)
   havePosition = false;
   targetReached = false;
   watchingDirection = false;
+  overSpeedActive = false;
+  pitchEnableSent = false;
+  pitchTurn = false;
+  foldClearSent = false;
+  pitchClearSent = false;
   if (request.Pending) TestCAN_Abort(&request);
   txTracked = false;
 }
@@ -136,7 +151,30 @@ static bool DirectionFault(float error, uint32_t now)
   return stalled;
 }
 
-/** @brief 统计 CAN2 标准数据帧，仅将折叠轴反馈用于控制。 */
+/** @brief 检查到位后的最大误差及两端恢复余量。保持阶段不按停留时长停机。 */
+static bool HoldFault(float error, float position)
+{
+  return error > HOLD_RECOVERY_MAX_RAD || position < settings.RaisedRad - HOLD_RANGE_MARGIN_RAD ||
+      position > settings.FoldRad + HOLD_RANGE_MARGIN_RAD;
+}
+
+/** @brief 实测速度连续超限达到本阶段时限时停机。 */
+static bool OverSpeedFault(bool over, uint32_t now, uint32_t duration_ms)
+{
+  if (!over)
+  {
+    overSpeedActive = false;
+    return false;
+  }
+  if (!overSpeedActive)
+  {
+    overSpeedActive = true;
+    overSpeedTick = now;
+  }
+  return now - overSpeedTick >= duration_ms;
+}
+
+/** @brief 分别解析颈部和下巴的标准反馈帧。 */
 void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *can)
 {
   if (can != motor.CAN) return;
@@ -150,6 +188,19 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *can)
     busLastID = header.StdId;
     busLastData0 = header.DLC > 0U ? data[0] : 0U;
     busLastData1 = header.DLC > 1U ? data[1] : 0U;
+    /* 下巴 Pitch：独立反馈，先于折叠轴 FeedbackID 过滤解析。 */
+    if (header.DLC == 8U && header.StdId == pitch.FeedbackID &&
+        (data[0] & 15U) == pitch.MotorID &&
+        !(data[1] == 0U && (data[2] == 0x33U || data[2] == 0x55U || data[2] == 0xAAU)))
+    {
+      pitchPositionRaw = ((uint16_t)data[1] << 8) | data[2];
+      pitchVelocityRaw = ((uint16_t)data[3] << 4) | (data[4] >> 4);
+      pitchTorqueRaw = ((uint16_t)(data[4] & 15U) << 8) | data[5];
+      pitchState = data[0] >> 4;
+      pitchFeedbackTick = HAL_GetTick();
+      pitchFeedbackCount++;
+      continue;
+    }
     if (header.DLC != 8U || header.StdId != motor.FeedbackID) continue;
     if (data[0] == motor.MotorID && data[1] == 0U &&
         (data[2] == 0x33U || data[2] == 0x55U))
@@ -291,13 +342,12 @@ HAL_StatusTypeDef FoldAngle_Init(CAN_HandleTypeDef *link, CAN_HandleTypeDef *mot
   filter.FilterIdHigh = filter.FilterIdLow = motor.FeedbackID << 5;
   filter.FilterMaskIdHigh = filter.FilterMaskIdLow = motor.FeedbackID << 5;
   if (HAL_CAN_ConfigFilter(motorBus, &filter) != HAL_OK) return HAL_ERROR;
-  /* 额外捕获标准数据帧用于观察实际反馈 ID；控制解析仍严格匹配 motor.FeedbackID。 */
-  filter.FilterBank = 15U;
-  filter.FilterMode = CAN_FILTERMODE_IDMASK;
-  filter.FilterScale = CAN_FILTERSCALE_32BIT;
-  filter.FilterIdHigh = filter.FilterIdLow = 0U;
-  filter.FilterMaskIdHigh = 0U;
-  filter.FilterMaskIdLow = 6U;
+  /* 下巴 Pitch 使用独立 bank16，明确放行 Master2，避免被折叠轴滤波器拦截。 */
+  filter.FilterBank = 16U;
+  filter.FilterMode = CAN_FILTERMODE_IDLIST;
+  filter.FilterScale = CAN_FILTERSCALE_16BIT;
+  filter.FilterIdHigh = filter.FilterIdLow = pitch.FeedbackID << 5;
+  filter.FilterMaskIdHigh = filter.FilterMaskIdLow = pitch.FeedbackID << 5;
   if (HAL_CAN_ConfigFilter(motorBus, &filter) != HAL_OK || HAL_CAN_Start(motorBus) != HAL_OK ||
       HAL_CAN_ActivateNotification(motorBus, CAN_IT_RX_FIFO0_MSG_PENDING) != HAL_OK) return HAL_ERROR;
   uint32_t rxID = FOLD_COMMAND_ID;
@@ -415,6 +465,8 @@ void FoldAngle_Poll(void)
   uint16_t raw = positionRaw;
   uint16_t speedRaw = velocityRaw;
   uint16_t currentRaw = torqueRaw;
+  uint32_t sampleTick = feedbackTick;
+  uint8_t pitchStateNow = pitchState;
   __set_PRIMASK(irq);
   measured = ((float)raw * 2.0f / 65535.0f - 1.0f) * limits.PositionMaxRad;
   actualSpeed = ((float)speedRaw * 2.0f / 4095.0f - 1.0f) * limits.VelocityMaxRadps;
@@ -430,16 +482,25 @@ void FoldAngle_Poll(void)
   {
     if (phase != PHASE_STOP) Stop();
     phase = PHASE_STOP;
+    faultReason = 0U;
   }
   else if (linked && phase != PHASE_FAULT)
   {
-    if (!linked || !fresh || !validMode || state > 1U || parameters != REQUIRED_PARAMETERS || !timeoutReady ||
-        fabsf(actualSpeed) > ACTUAL_SPEED_LIMIT_RADPS ||
+    bool holdMode = phase == PHASE_RUN && targetReached;
+    bool overSpeed = fabsf(actualSpeed) > ACTUAL_SPEED_LIMIT_RADPS;
+    bool overSpeedFault = OverSpeedFault(overSpeed, now,
+        holdMode ? HOLD_OVERSPEED_MS : TRAVEL_OVERSPEED_MS);
+    /* D(0x0D)=通讯丢失是失能/停止后的超时状态，未进入RUN前允许重新使能清除。 */
+    bool stateBad = state > 1U && !(phase != PHASE_RUN && state == 13U);
+    /* 下巴反馈仅用于观测；启动门槛先按已验证可动的颈部路径，不要求下巴状态1。 */
+    if (!linked || !fresh || !validMode || stateBad ||
+        parameters != REQUIRED_PARAMETERS || !timeoutReady ||
+        overSpeedFault ||
         (phase == PHASE_RUN && state != 1U))
     {
       faultReason = (!fresh ? FAULT_FEEDBACK : 0U) |
-                    (fabsf(actualSpeed) > ACTUAL_SPEED_LIMIT_RADPS ? FAULT_SPEED : 0U) |
-                    ((state > 1U || (phase == PHASE_RUN && state != 1U)) ? FAULT_MOTOR : 0U) |
+                    (overSpeedFault ? FAULT_SPEED : 0U) |
+                    ((stateBad || (phase == PHASE_RUN && state != 1U)) ? FAULT_MOTOR : 0U) |
                     ((!validMode || parameters != REQUIRED_PARAMETERS || !timeoutReady) ? FAULT_OTHER : 0U);
       phase = PHASE_FAULT;
       Stop();
@@ -450,25 +511,42 @@ void FoldAngle_Poll(void)
       target = action == FOLD_CLOSED ? settings.FoldRad : settings.RaisedRad;
       runTick = now;
       peakTorque = 0.0f;
-      phase = PHASE_WAIT;
-      Stop();
+      if (phase == PHASE_RUN)
+      {
+        /* 运行中切换升起/折叠：保持两轴使能，只换目标，避免短暂失能下坠。 */
+        targetReached = false;
+        watchingDirection = false;
+        PID_Reset(&anglePID);
+        closestError = fabsf(target - measured);
+        previousPosition = measured;
+        havePosition = true;
+      }
+      else
+      {
+        phase = PHASE_WAIT;
+        Stop();
+      }
     }
   }
   if (phase == PHASE_RUN)
   {
-    if (measured >= settings.RaisedRad && measured <= settings.FoldRad &&
+    /* 软限位端点的反馈量化可能略越界，允许一个到位公差。 */
+    if (measured >= settings.RaisedRad - settings.PositionTolerance &&
+        measured <= settings.FoldRad + settings.PositionTolerance &&
         fabsf(target - measured) <= settings.PositionTolerance)
     {
       targetReached = true;
     }
     peakTorque = fmaxf(peakTorque, fabsf(actualTorque));
-    bool wrongDirection = DirectionFault(fabsf(target - measured), now);
-    bool jumped = havePosition && fabsf(measured - previousPosition) > FEEDBACK_JUMP_RAD;
-    if (fabsf(actualSpeed) > ACTUAL_SPEED_LIMIT_RADPS || wrongDirection || jumped)
+    bool hold = targetReached;
+    /* 行程阶段保留反方向/跳变保护；到位后只判断恢复窗口、范围和持续超速。 */
+    bool wrongDirection = !hold && DirectionFault(fabsf(target - measured), now);
+    bool jumped = !hold && havePosition && fabsf(measured - previousPosition) > FEEDBACK_JUMP_RAD;
+    bool holdFault = hold && HoldFault(fabsf(target - measured), measured);
+    if (wrongDirection || jumped || holdFault)
     {
-      faultReason = (wrongDirection ? FAULT_DIRECTION : 0U) |
-                    (jumped ? FAULT_JUMP : 0U) |
-                    (fabsf(actualSpeed) > ACTUAL_SPEED_LIMIT_RADPS ? FAULT_SPEED : 0U);
+      faultReason = ((wrongDirection || holdFault) ? FAULT_DIRECTION : 0U) |
+                    (jumped ? FAULT_JUMP : 0U);
       phase = PHASE_FAULT;
       Stop();
     }
@@ -490,7 +568,6 @@ void FoldAngle_Poll(void)
   }
   Report(now, fresh, validMode);
   if (request.Pending || now - controlTick < CONTROL_PERIOD_MS) return;
-  float elapsedS = (now - controlTick) * 0.001f;
   controlTick = now;
   if (phase == PHASE_STOP || phase == PHASE_FAULT)
   {
@@ -552,7 +629,33 @@ void FoldAngle_Poll(void)
   if (phase == PHASE_ALIGN)
   {
     const uint8_t enable[8] = {255,255,255,255,255,255,255,252};
-    if (SendMotor(motor.CommandID,8U,enable) == HAL_OK)
+    const uint8_t clear[8] = {255,255,255,255,255,255,255,251};
+    /* D=通讯丢失需先清除错误，再使能；其他故障码不走此路径。 */
+    if (state == 13U && !foldClearSent)
+    {
+      if (SendMotor(motor.CommandID, 8U, clear) == HAL_OK) foldClearSent = true;
+      return;
+    }
+    if (pitchStateNow == 13U && !pitchClearSent)
+    {
+      if (SendMotor(pitch.CommandID, 8U, clear) == HAL_OK) pitchClearSent = true;
+      return;
+    }
+    /* 共用一个发送邮箱，每次只提交一轴的使能帧。 */
+    if (!pitchEnableSent)
+    {
+      HAL_StatusTypeDef pitchResult = SendMotor(pitch.CommandID, 8U, enable);
+      if (pitchResult == HAL_OK) pitchEnableSent = true;
+      else if (pitchResult != HAL_BUSY)
+      {
+        faultReason = FAULT_SEND;
+        phase = PHASE_FAULT;
+        Stop();
+        return;
+      }
+      return;
+    }
+    if (SendMotor(motor.CommandID, 8U, enable) == HAL_OK)
     {
       enableTick = now;
       phase = PHASE_ENABLE;
@@ -561,9 +664,23 @@ void FoldAngle_Poll(void)
   }
   if (phase == PHASE_ENABLE)
   {
-    if (state == 1U)
+    const uint8_t clear[8] = {255,255,255,255,255,255,255,251};
+    if (state == 13U && !foldClearSent)
+    {
+      if (SendMotor(motor.CommandID, 8U, clear) == HAL_OK) foldClearSent = true;
+      return;
+    }
+    if (pitchStateNow == 13U && !pitchClearSent)
+    {
+      if (SendMotor(pitch.CommandID, 8U, clear) == HAL_OK) pitchClearSent = true;
+      return;
+    }
+    /* 颈部必须本次使能后状态1；下巴反馈不作为启动硬门槛。 */
+    bool foldEnabledNow = state == 1U && fresh && now - sampleTick < now - enableTick;
+    if (foldEnabledNow)
     {
       phase = PHASE_RUN;
+      foldControlTick = now;
       closestError = fabsf(target - measured);
       previousPosition = measured;
       havePosition = true;
@@ -587,6 +704,48 @@ void FoldAngle_Poll(void)
     }
     return;
   }
+  /* 两轴交替发送，每个时隙只提交一帧，颈部 PI 使用两次颈部给定间的时间。 */
+  if (pitchTurn)
+  {
+    DM_MITRangeTypeDef pitchLimits = {12.5f, 30.0f, 10.0f};
+    /* 下巴水平目标随颈部实测角度插值，避免先追固定端点再被机构带动。 */
+    float pitchTarget;
+    if (measured <= settings.RaisedRad)
+    {
+      pitchTarget = UPPER_PITCH_HORIZONTAL_RAD;
+    }
+    else if (measured >= settings.FoldRad)
+    {
+      pitchTarget = UPPER_PITCH_FOLD_HORIZONTAL_RAD;
+    }
+    else
+    {
+      float ratio = (measured - settings.RaisedRad) / (settings.FoldRad - settings.RaisedRad);
+      pitchTarget = UPPER_PITCH_HORIZONTAL_RAD +
+          ratio * (UPPER_PITCH_FOLD_HORIZONTAL_RAD - UPPER_PITCH_HORIZONTAL_RAD);
+    }
+    DM_MITCommandTypeDef pitchCommand = {
+      .PositionRad = pitchTarget,
+      .VelocityRadps = 0.0f,
+      .Kp = UPPER_PITCH_HOLD_KP,
+      .Kd = UPPER_PITCH_HOLD_KD,
+      .TorqueNm = 0.0f
+    };
+    uint8_t pitchData[8];
+    HAL_StatusTypeDef pitchResult = DM_EncodeMIT(&pitchLimits, &pitchCommand, pitchData) ?
+        SendMotor(pitch.CommandID, 8U, pitchData) : HAL_ERROR;
+    if (pitchResult == HAL_OK) pitchTurn = false;
+    if (pitchResult != HAL_OK && pitchResult != HAL_BUSY)
+    {
+      faultReason = FAULT_SEND;
+      phase = PHASE_FAULT;
+      Stop();
+    }
+    return;
+  }
+
+  float elapsedS = (now - foldControlTick) * 0.001f;
+  foldControlTick = now;
   /* 条件积分按本次动作及驱动器的实际速度上限判断饱和。 */
   float speedLimit = action == FOLD_CLOSED ? fminf(FOLD_SPEED_LIMIT_RADPS, settings.VelocityLimit) :
                                               settings.VelocityLimit;
@@ -609,13 +768,70 @@ void FoldAngle_Poll(void)
   uint8_t data[8];
   HAL_StatusTypeDef result = DM_EncodeMIT(&limits, &command, data) ?
       SendMotor(motor.CommandID, 8U, data) : HAL_ERROR;
-  if (result != HAL_OK && result != HAL_BUSY)
+  if (result == HAL_OK) pitchTurn = true;
+  else if (result != HAL_BUSY)
   {
     faultReason = FAULT_SEND;
     phase = PHASE_FAULT;
     Stop();
   }
 }
+#if defined(FOLD_ANGLE_HOST_TEST)
+/* 主机测试钩子：只编译到测试目标，便于直接注入反馈和检查状态机。 */
+void FoldAngle_TestSetAction(uint8_t value)
+{
+  action = value;
+  linkSeen = true;
+  linkTick = HAL_GetTick();
+}
+
+void FoldAngle_TestSetReady(void)
+{
+  mode = DM_MODE_MIT;
+  parameterMask = REQUIRED_PARAMETERS;
+  deviceTimeout = DEVICE_TIMEOUT_TICKS;
+  range.PositionMaxRad = 12.5f;
+  range.VelocityMaxRadps = 30.0f;
+  range.TorqueMaxNm = 10.0f;
+  feedbackCount = 1U;
+  feedbackTick = HAL_GetTick();
+  motorState = 0U;
+  pitchFeedbackCount = 1U;
+  pitchFeedbackTick = HAL_GetTick();
+  pitchState = 0U;
+  pitchPositionRaw = (uint16_t)(((UPPER_PITCH_HORIZONTAL_RAD / 12.5f) + 1.0f) * 32767.5f);
+  pitchVelocityRaw = 2048U;
+  pitchTorqueRaw = 2048U;
+}
+
+void FoldAngle_TestSetState(uint8_t state)
+{
+  motorState = state;
+  pitchState = state;
+  feedbackTick = HAL_GetTick();
+  pitchFeedbackTick = feedbackTick;
+  feedbackCount++;
+  pitchFeedbackCount++;
+}
+
+void FoldAngle_TestSetMeasured(float position, float speed)
+{
+  float bounded = fminf(12.5f, fmaxf(-12.5f, position));
+  positionRaw = (uint16_t)((bounded / 12.5f + 1.0f) * 32767.5f);
+  float speedBounded = fminf(30.0f, fmaxf(-30.0f, speed));
+  velocityRaw = (uint16_t)((speedBounded / 30.0f + 1.0f) * 2047.5f);
+  torqueRaw = 2048U;
+  feedbackTick = HAL_GetTick();
+  feedbackCount++;
+}
+
+uint8_t FoldAngle_TestPhase(void) { return phase; }
+bool FoldAngle_TestTargetReached(void) { return targetReached; }
+uint8_t FoldAngle_TestFault(void) { return faultReason; }
+float FoldAngle_TestTarget(void) { return target; }
+float FoldAngle_TestMeasured(void) { return measured; }
+#endif
+
 #else
 /** @brief 下板读取串口操作并回传上板状态。 */
 void FoldAngle_Poll(void)
