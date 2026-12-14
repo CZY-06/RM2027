@@ -4,7 +4,7 @@ RM2027 机器人嵌入式控制工程，当前使用两块 RoboMaster C 型开�
 
 仓库同时保留 DM-MC02 工程，供后续 STM32H723 平台适配。工程状态更新于 **2026 年 12 月 13 日**。
 
-**快速入口**　[模块导航与接口速查](RM2027_CBorad/README.md) · [当前工程进度](RM2027_CBorad/当前工程进度情况.md) · [远程控制规则](RM2027_CBorad/Applacation/Remote_Control/远程控制接口速查表.md) · [云台限位读取](RM2027_CBorad/Test/Gimbal_Test/云台限位读取接口速查表.md) · [现场问题记录](RM2027_CBorad/工程问题记录.md)
+**快速入口**　[单 DAP 自动升级双 C 板](RM2027_CBorad/CanUpdate/README.md) · [模块导航与接口速查](RM2027_CBorad/README.md) · [当前工程进度](RM2027_CBorad/当前工程进度情况.md) · [远程控制规则](RM2027_CBorad/Applacation/Remote_Control/远程控制接口速查表.md) · [云台限位读取](RM2027_CBorad/Test/Gimbal_Test/云台限位读取接口速查表.md) · [现场问题记录](RM2027_CBorad/工程问题记录.md)
 
 ## 当前进展
 
@@ -126,6 +126,19 @@ flowchart TD
 未来的 IMU 工作包括按云台朝向确定底盘前方、底盘跟随，以及自转时的云台自稳。当前使用原车体系，尚未接入这些闭环。
 
 ## 构建与烧录
+
+### 单 DAP 自动升级双 C 板
+
+已安装自动升级版时，断开执行机构动力，保持两板供电和 CAN1 连接。将同一只 Horco DAP 的 SWD 和串口接到下板，关闭占用串口的程序，然后从仓库根目录运行以下命令。
+
+```sh
+cd RM2027_CBorad
+./flash
+```
+
+脚本构建键鼠联调版，先经下板转发更新上板，再经 SWD 更新下板。日常升级无需按复位键。`./flash check` 只构建和校验镜像。首次安装、双 DAP 选择和故障恢复见[升级指南](RM2027_CBorad/CanUpdate/README.md)。
+
+> **已安装引导程序的板卡请继续用 `./flash`。** 下方常规工程及测试工程的 `-t upload` 会覆盖引导程序。
 
 ### 常规上下板固件
 

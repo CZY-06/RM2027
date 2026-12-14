@@ -28,6 +28,9 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "Board_Config.h"
+#ifdef CAN_AUTOBOOT
+#include "auto_boot.h"
+#endif
 #include "Remote_Control_test.h"
 #if defined(RM2027_FOLD_ANGLE_TEST)
 #include "Fold_Angle_Test.h"
@@ -140,6 +143,9 @@ int main(void)
 #endif
 #endif
 
+#ifdef CAN_AUTOBOOT
+  AutoBoot_Init();
+#endif
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -149,6 +155,9 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+#ifdef CAN_AUTOBOOT
+    AutoBoot_Poll();
+#endif
 #if defined(RM2027_FOLD_ANGLE_TEST)
     FoldAngle_Poll();
 #elif defined(RM2027_GIMBAL_RELAY)

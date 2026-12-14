@@ -1,5 +1,7 @@
 # RM2027 C 板工程导航
 
+**[单 DAP 与 CAN1 固件升级](CanUpdate/README.md)**　安装自动升级版后，在本目录运行 `./flash` 更新上下板，运行 `./flash check` 只编译和校验。升级前断开执行机构动力、关闭串口监视器。常规 `-t upload` 会覆盖引导程序。
+
 上下 C 板分别构建固件。下板 `cboard_lower` 统一接收 ET08 和 UART1 键盘输入，在 CAN2 上调度四轮底盘、Yaw 和乒乓球运输拨盘。上板 `cboard_upper` 运行 CAN1 双板通信与 UART1 状态观察，折叠轴观察由测试配置启用，折叠轴尚待实车验证。[板卡与构建配置](platformio.ini) · [当前工程进度](当前工程进度情况.md)
 
 **按任务直达**　[改拨杆或键位](Applacation/Remote_Control/远程控制接口速查表.md) · [调用四轮底盘](Applacation/Classic/Classic接口速查表.md) · [调用云台](Applacation/Gimbal/Gimbal接口速查表.md) · [调用运输拨盘](Applacation/Shoot/Shoot接口速查表.md) · [调轮速 PI](Extern/Classic/底盘速度环接口速查表.md) · [查电机驱动](#电机驱动)
