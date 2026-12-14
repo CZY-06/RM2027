@@ -4,7 +4,7 @@
   */
 
 #ifndef M3508_DRIVER_H
-#define M3508_DRIVER_H
+#define M3508_DRIVER_H                    /*!< 防止重复包含 3508_Driver.h。 */
 
 #ifdef __cplusplus
 extern "C" {

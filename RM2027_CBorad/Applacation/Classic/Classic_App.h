@@ -3,7 +3,7 @@
   * @brief   四轮全向底盘应用入口。
   */
 #ifndef CLASSIC_APP_H
-#define CLASSIC_APP_H
+#define CLASSIC_APP_H                     /*!< 防止重复包含 Classic_App.h。 */
 
 #include "stm32f4xx_hal.h"
 #include <stdbool.h>

@@ -3,8 +3,8 @@
 #include <stddef.h>
 
 /* 45° 对称布局：sin(45°) = cos(45°) = 1/√2，正解还原平移时使用其倒数 √2。 */
-#define OMNI_COS_45_DEG       0.7071067812f
-#define OMNI_INV_COS_45_DEG   1.4142135624f
+#define OMNI_COS_45_DEG       0.7071067812f  /*!< cos(45°)，用于将底盘平移速度投影到轮速方向。 */
+#define OMNI_INV_COS_45_DEG   1.4142135624f  /*!< cos(45°) 的倒数，用于由轮速反算底盘平移速度。 */
 
 static bool ValidGeometry(const OmniWheel_InitTypeDef *g)
 {

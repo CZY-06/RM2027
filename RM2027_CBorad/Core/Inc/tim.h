@@ -19,7 +19,7 @@
 /* USER CODE END Header */
 /* Define to prevent recursive inclusion -------------------------------------*/
 #ifndef __TIM_H__
-#define __TIM_H__
+#define __TIM_H__                         /*!< 防止重复包含 tim.h。 */
 
 #ifdef __cplusplus
 extern "C" {

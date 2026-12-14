@@ -3,13 +3,13 @@
   * @brief   C 板 CAN2 四轮底盘台架测试。
   */
 #ifndef CLASSIC_TEST_H
-#define CLASSIC_TEST_H
+#define CLASSIC_TEST_H                    /*!< 防止重复包含 Chassis_Wheels.h。 */
 #include "stm32f4xx_hal.h"
 #include <stdbool.h>
 
-#define CLASSIC_REDUCTION       (268.0f / 17.0f)
-#define CLASSIC_WHEEL_RADIUS_M  0.076f
-#define CLASSIC_CENTRE_RADIUS_M 0.250f
+#define CLASSIC_REDUCTION       (268.0f / 17.0f)  /*!< 底盘减速比，电机转子转速除以此值即为车轮转速。 */
+#define CLASSIC_WHEEL_RADIUS_M  0.076f    /*!< 全向轮半径（m），用于换算轮缘线速度。 */
+#define CLASSIC_CENTRE_RADIUS_M 0.250f    /*!< 车轮中心到底盘中心的距离（m），用于旋转速度换算。 */
 
 #ifndef CLASSIC_VOFA_ENABLED
 #define CLASSIC_VOFA_ENABLED 0U  /* 底盘测试输出文本诊断。1 输出 JustFloat 波形。 */

@@ -3,7 +3,7 @@
   * @brief   上层板折叠与俯仰角度观察。
   */
 #ifndef GIMBAL_OBSERVE_H
-#define GIMBAL_OBSERVE_H
+#define GIMBAL_OBSERVE_H                  /*!< 防止重复包含 Gimbal_Observe.h。 */
 
 #include "stm32f4xx_hal.h"
 

@@ -29,6 +29,12 @@
 /* USER CODE BEGIN Includes */
 #include "Board_Config.h"
 #include "Remote_Control_test.h"
+#if defined(RM2027_FOLD_ANGLE_TEST)
+#include "Fold_Angle_Test.h"
+#endif
+#if defined(RM2027_GIMBAL_RELAY)
+#include "Gimbal_Relay.h"
+#endif
 #if RM2027_BOARD_ROLE == RM2027_ROLE_LOWER
 #include "Board/LowerBoard.h"
 #else
@@ -111,7 +117,16 @@ int main(void)
   MX_TIM10_Init();
   MX_CAN2_Init();
   /* USER CODE BEGIN 2 */
-#if RM2027_BOARD_ROLE == RM2027_ROLE_LOWER
+#if defined(RM2027_FOLD_ANGLE_TEST)
+  FoldAngle_InitTypeDef config;
+  FoldAngle_StructInit(&config);
+  if (FoldAngle_Init(&hcan1, &hcan2, &huart1, &config) != HAL_OK) Error_Handler();
+#elif defined(RM2027_GIMBAL_RELAY)
+  if (GimbalRelay_Init(&hcan1, &huart1) != HAL_OK) Error_Handler();
+#if RM2027_BOARD_ROLE == RM2027_ROLE_UPPER
+  if (GimbalApp_Init(&hcan2, &huart1) != HAL_OK) Error_Handler();
+#endif
+#elif RM2027_BOARD_ROLE == RM2027_ROLE_LOWER
   if (RemoteControlTest_Init(&huart3, RC_ET08) != HAL_OK) Error_Handler();
   if (LowerBoard_Init(&hcan2) != HAL_OK) Error_Handler();
 #else
@@ -134,7 +149,14 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-#if RM2027_BOARD_ROLE == RM2027_ROLE_LOWER
+#if defined(RM2027_FOLD_ANGLE_TEST)
+    FoldAngle_Poll();
+#elif defined(RM2027_GIMBAL_RELAY)
+#if RM2027_BOARD_ROLE == RM2027_ROLE_UPPER
+    GimbalApp_Poll(false);
+#endif
+    GimbalRelay_Poll();
+#elif RM2027_BOARD_ROLE == RM2027_ROLE_LOWER
     LowerBoard_Poll();
 #else
 #if !defined(RM2027_FOLD_OBSERVE_TEST)

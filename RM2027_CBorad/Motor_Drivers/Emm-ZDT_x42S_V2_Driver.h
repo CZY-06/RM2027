@@ -3,7 +3,7 @@
   * @brief   ZDT_X42S V2.0 板卡 Emm5.0 固件驱动，CAN / 固定 0x6B 校验。
   */
 #ifndef ZDT_EMM_X42S_V2_DRIVER_H
-#define ZDT_EMM_X42S_V2_DRIVER_H
+#define ZDT_EMM_X42S_V2_DRIVER_H          /*!< 防止重复包含 Emm-ZDT_x42S_V2_Driver.h。 */
 #include "stm32f4xx_hal.h"
 #ifdef __cplusplus
 extern "C" {

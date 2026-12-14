@@ -3,7 +3,7 @@
   * @brief   四个麦轮的主轮轴横向平行，轮缘滚子轴线倾斜 45 度。正轮速为主轮向车头滚动。
   */
 #ifndef MECANUMWHEEL_H
-#define MECANUMWHEEL_H
+#define MECANUMWHEEL_H                    /*!< 防止重复包含 MecanumWheel.h。 */
 
 #include "WheelKinematics.h"
 #include <stdbool.h>

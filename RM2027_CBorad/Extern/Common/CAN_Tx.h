@@ -3,7 +3,7 @@
   * @brief   CAN2 测试模块共用的发送完成记录。
   */
 #ifndef CAN_TEST_TX_H
-#define CAN_TEST_TX_H
+#define CAN_TEST_TX_H                     /*!< 防止重复包含 CAN_Tx.h。 */
 
 #include "stm32f4xx_hal.h"
 

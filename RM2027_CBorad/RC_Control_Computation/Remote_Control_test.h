@@ -3,7 +3,7 @@
   * @brief   各单项测试共用的遥控器输入与拨杆映射。
   */
 #ifndef REMOTE_CONTROL_TEST_H
-#define REMOTE_CONTROL_TEST_H
+#define REMOTE_CONTROL_TEST_H             /*!< 防止重复包含 Remote_Control_test.h。 */
 
 #include "RC_Control.h"
 

@@ -3,7 +3,7 @@
   * @brief   乒乓球运输拨盘应用入口。
   */
 #ifndef SHOOT_APP_H
-#define SHOOT_APP_H
+#define SHOOT_APP_H                       /*!< 防止重复包含 Shoot_App.h。 */
 
 #include "stm32f4xx_hal.h"
 

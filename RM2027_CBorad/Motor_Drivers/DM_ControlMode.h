@@ -3,7 +3,7 @@
   * @brief   DM-J4310-2EC 与 DM-J4340-2EC 的本地协议配置。
   */
 #ifndef DM_CONTROL_MODE_H
-#define DM_CONTROL_MODE_H
+#define DM_CONTROL_MODE_H                 /*!< 防止重复包含 DM_ControlMode.h。 */
 
 #include <stdint.h>
 #include <stdbool.h>

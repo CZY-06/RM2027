@@ -3,7 +3,7 @@
   * @brief   四轮径向轮轴、45 度对称安装。正轮速沿绕底盘中心逆时针的切向。
   */
 #ifndef OMNIWHEEL_H
-#define OMNIWHEEL_H
+#define OMNIWHEEL_H                       /*!< 防止重复包含 OmniWheel.h。 */
 
 #include "WheelKinematics.h"
 #include <stdbool.h>

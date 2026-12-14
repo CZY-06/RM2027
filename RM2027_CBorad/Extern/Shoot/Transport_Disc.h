@@ -3,7 +3,7 @@
   * @brief   M2006 运输拨盘单电机测试。
   */
 #ifndef DISC_TEST_H
-#define DISC_TEST_H
+#define DISC_TEST_H                       /*!< 防止重复包含 Transport_Disc.h。 */
 
 #include "stm32f4xx_hal.h"
 

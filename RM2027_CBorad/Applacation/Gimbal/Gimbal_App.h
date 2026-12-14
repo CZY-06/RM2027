@@ -3,7 +3,7 @@
   * @brief   Yaw 与折叠轴应用入口。
   */
 #ifndef GIMBAL_APP_H
-#define GIMBAL_APP_H
+#define GIMBAL_APP_H                      /*!< 防止重复包含 Gimbal_App.h。 */
 
 #include "stm32f4xx_hal.h"
 #include <stdbool.h>

@@ -7,9 +7,9 @@
 #include "2006_Driver.h"
 
 /* Private defines -----------------------------------------------------------*/
-#define M2006_FEEDBACK_ID_BASE      0x200U
-#define M2006_COMMAND_ID_1_TO_4     0x200U
-#define M2006_COMMAND_ID_5_TO_8     0x1FFU
+#define M2006_FEEDBACK_ID_BASE      0x200U  /*!< M2006 反馈帧的 CAN ID 基址，加上电机 ID 得到实际反馈 ID。 */
+#define M2006_COMMAND_ID_1_TO_4     0x200U  /*!< 向 M2006 的 1～4 号电机发送分组指令的 CAN ID。 */
+#define M2006_COMMAND_ID_5_TO_8     0x1FFU  /*!< 向 M2006 的 5～8 号电机发送分组指令的 CAN ID。 */
 
 /**
   * @brief  填写 M2006 初始化参数的默认值。

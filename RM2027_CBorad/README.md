@@ -49,3 +49,5 @@
 - 核对哪些机构已经实车跑通、哪些仍待验证：[工程进度](当前工程进度情况.md) · [现场问题记录](工程问题记录.md)。
 
 双板 CAN1 周期意图、心跳和超时接口见 [TWO_Borad_Connect](TWO_Borad_Connect/TWO_Borad_Connect接口速查表.md)。上板电机待测配置见 [上板电机接口速查表](Test/Upper_Board/上板电机接口速查表.md)。
+
+折叠轴外层角度 P 环的试运行配置见 [折叠角度环测试](Test/Gimbal_Test/折叠角度环测试接口速查表.md)。

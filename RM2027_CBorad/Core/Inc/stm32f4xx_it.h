@@ -19,7 +19,7 @@
 
 /* Define to prevent recursive inclusion -------------------------------------*/
 #ifndef __STM32F4xx_IT_H
-#define __STM32F4xx_IT_H
+#define __STM32F4xx_IT_H                  /*!< 防止重复包含 stm32f4xx_it.h。 */
 
 #ifdef __cplusplus
 extern "C" {

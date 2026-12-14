@@ -3,7 +3,7 @@
   * @brief   下层 C 板联动与单项测试调度。
   */
 #ifndef LOWER_BOARD_H
-#define LOWER_BOARD_H
+#define LOWER_BOARD_H                     /*!< 防止重复包含 LowerBoard.h。 */
 
 #include "stm32f4xx_hal.h"
 

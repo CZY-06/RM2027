@@ -3,7 +3,7 @@
   * @brief   DM-J4340-2EC 实例配置与四种经典 CAN 控制接口。
   */
 #ifndef DMJ4340_DRIVER_H
-#define DMJ4340_DRIVER_H
+#define DMJ4340_DRIVER_H                  /*!< 防止重复包含 DM_J4340_2EC_Driver.h。 */
 
 #include "stm32f4xx_hal.h"
 #include "DM_ControlMode.h"

@@ -3,7 +3,7 @@
   * @brief   底盘 C 板 Yaw 轴遥控与反馈接口。
   */
 #ifndef YAW_AXIS_H
-#define YAW_AXIS_H
+#define YAW_AXIS_H                        /*!< 防止重复包含 Yaw_Axis.h。 */
 
 #include "RC_Control.h"
 

@@ -3,6 +3,9 @@
   * @brief   折叠与俯仰 DM-J4310-2EC 的失能状态反馈观察。
   */
 #include "Gimbal_Observe.h"
+#if defined(RM2027_GIMBAL_RELAY)
+#include "Gimbal_Relay.h"
+#endif
 #include "Board_Config.h"
 #include "DM_J4310_2EC_Driver.h"
 #include "../Upper_Board/Upper_Motor_Config.h"
@@ -12,12 +15,12 @@
 
 #if RM2027_BOARD_ROLE == RM2027_ROLE_UPPER
 
-#define FOLD_MOTOR_CAN_ID       UPPER_FOLD_CAN_ID
-#define FOLD_MOTOR_MASTER_ID    UPPER_FOLD_MASTER_ID
-#define PITCH_MOTOR_MASTER_ID   UPPER_PITCH_MASTER_ID
-#define FEEDBACK_TIMEOUT_MS   100U
-#define QUERY_PERIOD_MS        20U
-#define REPORT_PERIOD_MS      200U
+#define FOLD_MOTOR_CAN_ID       UPPER_FOLD_CAN_ID  /*!< 折叠轴观察测试使用的电机 ID，取自上板配置。 */
+#define FOLD_MOTOR_MASTER_ID    UPPER_FOLD_MASTER_ID  /*!< 折叠轴反馈帧的 CAN 标准 ID，取自上板配置。 */
+#define PITCH_MOTOR_MASTER_ID   UPPER_PITCH_MASTER_ID  /*!< 俯仰轴反馈帧的 CAN 标准 ID，取自上板配置。 */
+#define FEEDBACK_TIMEOUT_MS   100U        /*!< 云台电机反馈的有效时限（ms），超时标记为离线。 */
+#define QUERY_PERIOD_MS        20U        /*!< 轮询折叠轴和俯仰轴 PMAX 的间隔（ms），交替查询两轴。 */
+#define REPORT_PERIOD_MS      200U        /*!< 云台观测结果的上报间隔（ms），每次上报一个轴。 */
 
 volatile Gimbal_FoldFeedbackTypeDef gimbal_fold_feedback;
 volatile Gimbal_FoldFeedbackTypeDef gimbal_pitch_feedback;
@@ -230,6 +233,10 @@ void Gimbal_TestPoll(void)
   __disable_irq();
   Gimbal_FoldFeedbackTypeDef snapshot = *feedback;
   __set_PRIMASK(irq);
+#if defined(RM2027_GIMBAL_RELAY)
+  GimbalRelay_Publish(name[0] == 'F' ? 0U : 1U, &snapshot);
+  return;
+#endif
   int length = snprintf(reportLine, sizeof(reportLine),
       "%s online=%u state=%u raw=%u pmaxRead=%u pmax=%.3f angle_rad=%.3f travel_rad=%.3f range=[%.3f,%.3f] min_rad=%.3f max_rad=%.3f segment=%lu frames=%lu\r\n",
       name, (unsigned)snapshot.Online,

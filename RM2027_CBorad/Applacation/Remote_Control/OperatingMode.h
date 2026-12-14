@@ -3,7 +3,7 @@
   * @brief   下板远程控制，统一仲裁 ET08 与 UART1 键盘输入。
   */
 #ifndef OPERATING_MODE_H
-#define OPERATING_MODE_H
+#define OPERATING_MODE_H                  /*!< 防止重复包含 OperatingMode.h。 */
 
 #include "Remote_Control_test.h"
 

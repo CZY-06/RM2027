@@ -19,7 +19,7 @@
 /* USER CODE END Header */
 /* Define to prevent recursive inclusion -------------------------------------*/
 #ifndef __SPI_H__
-#define __SPI_H__
+#define __SPI_H__                         /*!< 防止重复包含 spi.h。 */
 
 #ifdef __cplusplus
 extern "C" {

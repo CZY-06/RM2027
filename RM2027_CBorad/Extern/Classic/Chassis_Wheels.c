@@ -13,15 +13,15 @@
 #include <math.h>
 #include <string.h>
 
-#define CONTROL_MS      10U
-#define MAX_AGE_MS      50U
+#define CONTROL_MS      10U               /*!< 底盘轮速控制的最短更新间隔（ms）。 */
+#define MAX_AGE_MS      50U               /*!< 轮速反馈及控制更新间隔的有效时限（ms）。 */
 #define RUN_MS         500U     /* 单轮诊断持续时间，四轮驾驶按持续输入运行。 */
 #define TARGET_MPS       1.00f  /* 键盘平移速度及遥控器满杆平移速度，m/s。 */
 #define TARGET_YAW_RADPS 3.00f  /* 键盘旋转速度及遥控器满杆旋转速度，rad/s。 */
 #define SINGLE_WHEEL_CURRENT 900.0f  /* 保留的单轮诊断给定，正式驾驶使用独立速度 PI。 */
 
-#define VOFA_CHANNEL_COUNT 14U
-#define VOFA_SAMPLE_MS     10U
+#define VOFA_CHANNEL_COUNT 14U            /*!< VOFA 波形输出每组采样包含的通道数。 */
+#define VOFA_SAMPLE_MS     10U            /*!< VOFA 波形采样的最短间隔（ms）。 */
 #define VOFA_MOTOR_INDEX    0U  /* 0 右前，1 左前，2 左后，3 右后。 */
 
 _Static_assert(sizeof(float) == 4U, "JustFloat requires 32-bit float");

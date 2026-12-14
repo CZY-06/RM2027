@@ -3,7 +3,7 @@
   * @brief   J4310 与 J4340 共用的控制帧编码和 C 板经典 CAN 发送。
   */
 #ifndef DM_CAN_PRIVATE_H
-#define DM_CAN_PRIVATE_H
+#define DM_CAN_PRIVATE_H                  /*!< 防止重复包含 DM_CAN_Private.h。 */
 
 #include "DM_ControlMode.h"
 #include "stm32f4xx_hal.h"

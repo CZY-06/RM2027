@@ -3,7 +3,7 @@
   * @brief   上下 C 板 CAN1 控制意图与通信状态。
   */
 #ifndef TWO_BOARD_H
-#define TWO_BOARD_H
+#define TWO_BOARD_H                       /*!< 防止重复包含 Two_Board.h。 */
 
 #include "stm32f4xx_hal.h"
 #include <stdbool.h>

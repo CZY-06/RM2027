@@ -19,7 +19,7 @@
 /* USER CODE END Header */
 /* Define to prevent recursive inclusion -------------------------------------*/
 #ifndef __USART_H__
-#define __USART_H__
+#define __USART_H__                       /*!< 防止重复包含 usart.h。 */
 
 #ifdef __cplusplus
 extern "C" {

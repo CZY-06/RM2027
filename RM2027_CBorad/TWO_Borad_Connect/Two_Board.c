@@ -5,9 +5,9 @@
 #include "Two_Board.h"
 #include <string.h>
 
-#define TWO_BOARD_CONTROL_ID 0x100U
-#define TWO_BOARD_STATUS_ID  0x101U
-#define TWO_BOARD_VERSION    2U
+#define TWO_BOARD_CONTROL_ID 0x100U       /*!< 下板向上板发送控制帧使用的 CAN1 标准 ID。 */
+#define TWO_BOARD_STATUS_ID  0x101U       /*!< 上板向下板发送状态帧使用的 CAN1 标准 ID。 */
+#define TWO_BOARD_VERSION    2U           /*!< 板间协议版本号，接收端按首字节校验版本。 */
 
 /** @brief 填写 CAN1 双板通信的默认参数。 */
 void TwoBoard_StructInit(TwoBoard_InitTypeDef *config)

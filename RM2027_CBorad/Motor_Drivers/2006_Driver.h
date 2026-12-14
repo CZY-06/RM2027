@@ -4,7 +4,7 @@
   */
 
 #ifndef M2006_DRIVER_H
-#define M2006_DRIVER_H
+#define M2006_DRIVER_H                    /*!< 防止重复包含 2006_Driver.h。 */
 
 #ifdef __cplusplus
 extern "C" {

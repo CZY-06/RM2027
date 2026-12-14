@@ -1,5 +1,5 @@
 #ifndef RC_CONTROL_H
-#define RC_CONTROL_H
+#define RC_CONTROL_H                      /*!< 防止重复包含 RC_Control.h。 */
 
 #include "stm32f4xx_hal.h"
 #include "DT7.h"

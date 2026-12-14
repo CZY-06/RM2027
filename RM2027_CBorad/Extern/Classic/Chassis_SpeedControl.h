@@ -3,7 +3,7 @@
   * @brief   单轮转子速度闭环。每个轮子使用独立 PID 句柄。
   */
 #ifndef CHASSIS_SPEED_CONTROL_H
-#define CHASSIS_SPEED_CONTROL_H
+#define CHASSIS_SPEED_CONTROL_H           /*!< 防止重复包含 Chassis_SpeedControl.h。 */
 
 #include <stdbool.h>
 #include "PID.h"

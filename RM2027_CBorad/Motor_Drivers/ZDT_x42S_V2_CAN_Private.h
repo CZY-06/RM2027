@@ -3,7 +3,7 @@
   * @brief   X 和 Emm5.0 共用的经典 CAN 扩展帧分包规则（手册 §4.2）。
   */
 #ifndef ZDT_X42S_V2_CAN_PRIVATE_H
-#define ZDT_X42S_V2_CAN_PRIVATE_H
+#define ZDT_X42S_V2_CAN_PRIVATE_H         /*!< 防止重复包含 ZDT_x42S_V2_CAN_Private.h。 */
 
 #include "stm32f4xx_hal.h"
 #include <string.h>

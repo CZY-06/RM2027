@@ -11,20 +11,20 @@
 #include <math.h>
 #include <string.h>
 
-#define YAW_MOTOR_ID          6U
-#define YAW_MASTER_ID         6U
+#define YAW_MOTOR_ID          6U          /*!< 下板 CAN2 上 Yaw 电机的设备 ID。 */
+#define YAW_MASTER_ID         6U          /*!< Yaw 电机反馈帧的 CAN 标准 ID，用于接收过滤。 */
 #define YAW_MAX_RADPS         0.30f  /* 输出轴满杆速度，rad/s，同步带传动比 1:1。 */
 #define YAW_DIRECTION        1.0f   /* 实车确认方向，反向时改为 -1.0f。 */
-#define YAW_SEND_MS           10U
-#define YAW_FEEDBACK_MS      100U
-#define YAW_ENABLE_MS        200U
-#define YAW_PARAMETER_MS     100U
+#define YAW_SEND_MS           10U         /*!< Yaw 控制帧的最短发送间隔（ms）。 */
+#define YAW_FEEDBACK_MS      100U         /*!< Yaw 反馈和控制更新的有效时限（ms）。 */
+#define YAW_ENABLE_MS        200U         /*!< 发出使能命令后等待 Yaw 电机确认的时限（ms）。 */
+#define YAW_PARAMETER_MS     100U         /*!< 读取 Yaw 电机参数的最短请求间隔（ms）。 */
 #define YAW_MIT_KP           1.0f   /* 首轮空载位置增益，随机构负载标定。 */
 #define YAW_MIT_KD           0.1f   /* 首轮空载速度阻尼。 */
-#define YAW_MODE_REGISTER   0x0AU
-#define YAW_PMAX_REGISTER   0x15U
-#define YAW_VMAX_REGISTER   0x16U
-#define YAW_TMAX_REGISTER   0x17U
+#define YAW_MODE_REGISTER   0x0AU         /*!< 达妙电机控制模式寄存器地址。 */
+#define YAW_PMAX_REGISTER   0x15U         /*!< MIT 位置映射量程 PMAX 的寄存器地址。 */
+#define YAW_VMAX_REGISTER   0x16U         /*!< MIT 速度映射量程 VMAX 的寄存器地址。 */
+#define YAW_TMAX_REGISTER   0x17U         /*!< MIT 转矩映射量程 TMAX 的寄存器地址。 */
 
 volatile Gimbal_YawStatusTypeDef gimbal_yaw_status;
 

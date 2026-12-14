@@ -3,7 +3,7 @@
   * @brief   Shoot 测试下板的拨盘反馈报告。
   */
 #ifndef SHOOT_LOWER_H
-#define SHOOT_LOWER_H
+#define SHOOT_LOWER_H                     /*!< 防止重复包含 Shoot_Lower.h。 */
 
 #include "stm32f4xx_hal.h"
 

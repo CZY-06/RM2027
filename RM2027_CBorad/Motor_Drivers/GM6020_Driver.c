@@ -7,9 +7,9 @@
 #include "GM6020_Driver.h"
 
 /* Private defines -----------------------------------------------------------*/
-#define GM6020_FEEDBACK_ID_BASE      0x204U
-#define GM6020_COMMAND_ID_1_TO_4     0x1FFU
-#define GM6020_COMMAND_ID_5_TO_7     0x2FFU
+#define GM6020_FEEDBACK_ID_BASE      0x204U  /*!< GM6020 反馈帧的 CAN ID 基址，加上电机 ID 得到实际反馈 ID。 */
+#define GM6020_COMMAND_ID_1_TO_4     0x1FFU  /*!< 向 GM6020 的 1～4 号电机发送分组指令的 CAN ID。 */
+#define GM6020_COMMAND_ID_5_TO_7     0x2FFU  /*!< 向 GM6020 的 5～7 号电机发送分组指令的 CAN ID。 */
 
 /**
   * @brief  填写 GM6020 初始化参数的默认值。

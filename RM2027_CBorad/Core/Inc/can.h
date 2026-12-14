@@ -19,7 +19,7 @@
 /* USER CODE END Header */
 /* Define to prevent recursive inclusion -------------------------------------*/
 #ifndef __CAN_H__
-#define __CAN_H__
+#define __CAN_H__                         /*!< 防止重复包含 can.h。 */
 
 #ifdef __cplusplus
 extern "C" {

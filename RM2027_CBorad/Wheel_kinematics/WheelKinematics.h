@@ -3,7 +3,7 @@
   * @brief   车体系以底盘中心为原点，x 向前、y 向左、逆时针为正。
   */
 #ifndef WHEEL_KINEMATICS_H
-#define WHEEL_KINEMATICS_H
+#define WHEEL_KINEMATICS_H                /*!< 防止重复包含 WheelKinematics.h。 */
 
 typedef struct
 {

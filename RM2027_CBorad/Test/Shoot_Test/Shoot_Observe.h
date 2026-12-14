@@ -3,7 +3,7 @@
   * @brief   Shoot 测试的上板摩擦轮反馈观察。
   */
 #ifndef SHOOT_OBSERVE_H
-#define SHOOT_OBSERVE_H
+#define SHOOT_OBSERVE_H                   /*!< 防止重复包含 Shoot_Observe.h。 */
 
 #include "stm32f4xx_hal.h"
 

@@ -1,11 +1,11 @@
 #ifndef RC_DT7_H
-#define RC_DT7_H
+#define RC_DT7_H                          /*!< 防止重复包含 DT7.h。 */
 
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
-#define DT7_FRAME_BYTES 18U
+#define DT7_FRAME_BYTES 18U               /*!< DT7 接收机单帧数据长度（字节）。 */
 
 typedef struct
 {

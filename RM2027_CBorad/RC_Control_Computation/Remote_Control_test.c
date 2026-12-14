@@ -4,8 +4,8 @@
   */
 #include "Remote_Control_test.h"
 
-#define REMOTE_STICK_DEADBAND   60
-#define REMOTE_STICK_FULL      660
+#define REMOTE_STICK_DEADBAND   60        /*!< 摇杆相对中位的死区阈值（通道计数），幅值小于或等于此值时输出零。 */
+#define REMOTE_STICK_FULL      660        /*!< 满杆对应的通道计数幅值，归一化前按此值限幅。 */
 
 static RemoteControlTest_InputTypeDef snapshot = {.SA = ET08_SWITCH_UNKNOWN, .SB = ET08_SWITCH_UNKNOWN,
     .SC = ET08_SWITCH_UNKNOWN, .SD = ET08_SWITCH_UNKNOWN};

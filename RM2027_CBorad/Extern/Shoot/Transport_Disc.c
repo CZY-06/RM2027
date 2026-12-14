@@ -13,8 +13,8 @@
 
 #define DISC_ROTOR_RPM       190.0f  /* 试转目标，按 19:1 换算为输出轴 10 rpm。 */
 #define DISC_CURRENT_LIMIT   800.0f  /* C610 原始给定，800 对应 0.8 A。 */
-#define DISC_PERIOD_MS        10U
-#define DISC_FEEDBACK_MS      50U
+#define DISC_PERIOD_MS        10U         /*!< 拨盘速度控制的更新周期，同时限制停机帧的发送频率（ms）。 */
+#define DISC_FEEDBACK_MS      50U         /*!< 拨盘转速反馈和控制更新的有效时限（ms）。 */
 
 static M2006_HandleTypeDef disc;
 static PID_HandleTypeDef speedPI;

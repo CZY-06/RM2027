@@ -4,7 +4,7 @@
   */
 
 #ifndef GM6020_DRIVER_H
-#define GM6020_DRIVER_H
+#define GM6020_DRIVER_H                   /*!< 防止重复包含 GM6020_Driver.h。 */
 
 #ifdef __cplusplus
 extern "C" {

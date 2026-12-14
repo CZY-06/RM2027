@@ -1,66 +1,97 @@
 # 双 C 板角色编译切换说明
 
-工程通过编译期宏选择程序运行的板卡角色。两块 C 板分别编译和烧录各自的固件。修改角色后，需要重新编译并烧录对应的板卡。
+本工程为两块物理 C 板分别生成固件。PlatformIO 通过构建环境指定角色，STM32CubeIDE 通过配置头文件选择角色。修改源码或电脑上的角色设置后，需要重新编译并烧录到对应板卡才会生效。
 
-## 角色分配
+## 两块板的角色
 
-| 角色值 | 宏名称 | 板卡 | 计划负责的电机 | 当前已接入的功能 |
-| --- | --- | --- | --- | --- |
-| 1 | `RM2027_ROLE_LOWER` | 底盘 C 板 | 底盘四个 M3508、拨弹 M2006、Yaw DM4310 | 遥控器、四轮速度闭环和 Yaw 遥控测试 |
-| 2 | `RM2027_ROLE_UPPER` | 云台 C 板 | 折叠和 Pitch DM4310、左右摩擦轮 M3508 | 折叠电机反馈读取和手动行程观察 |
+| 角色 | 宏及值 | 连接的电机 | 当前正式固件行为 |
+| --- | --- | --- | --- |
+| 下 C 板 | `RM2027_ROLE_LOWER = 1U` | CAN2 上的四轮 M3508（ID 1～4）、运输拨盘 M2006（ID 5）、Yaw J4310（ID/Master ID 6） | 接收遥控及键盘鼠标，执行底盘与 Yaw，生成上板控制意图。定量拨盘动作尚待标定，正式应用保持拨盘零电流 |
+| 上 C 板 | `RM2027_ROLE_UPPER = 2U` | CAN2 上的折叠 J4310（1/1）、俯仰 J4310（2/2）、右摩擦轮 M3508（ID 3）、左摩擦轮 M3508（ID 4） | 接收 CAN1 意图、发送心跳并输出 UART1 状态。电机运动执行待测试与标定 |
 
-拨弹、Pitch 和摩擦轮的测试控制仍需接入。CAN1 的板间通信逻辑也需要后续实现。
+CAN1 用于两板互连。双板通信已实现周期控制意图、心跳和 100 ms 超时归零，实物链路仍待验证。[通信接口速查表](TWO_Borad_Connect/TWO_Borad_Connect接口速查表.md)
 
-## 如何切换
+## PlatformIO 选择方式
 
-打开 `Core/Inc/Board_Config.h`，修改 `RM2027_BOARD_ROLE`。默认值是角色 1。
+在 `RM2027_CBorad` 工程目录执行命令。根目录 [platformio.ini](platformio.ini) 定义了两个正式构建环境：
 
-编译底盘 C 板时使用：
+| 操作 | 下 C 板 | 上 C 板 |
+| --- | --- | --- |
+| 编译 | `pio run -e cboard_lower` | `pio run -e cboard_upper` |
+| 编译并烧录 | `pio run -e cboard_lower -t upload` | `pio run -e cboard_upper -t upload` |
+| 固件输出 | `.pio/build/cboard_lower/firmware.elf` | `.pio/build/cboard_upper/firmware.elf` |
 
-```c
-#define RM2027_BOARD_ROLE RM2027_ROLE_LOWER
-```
+两个环境分别在编译参数中定义 `RM2027_BOARD_ROLE`。因此使用 PlatformIO 时，直接选择环境即可，无需为了上下板切换修改头文件。
 
-编译云台 C 板时使用：
-
-```c
-#define RM2027_BOARD_ROLE RM2027_ROLE_UPPER
-```
-
-两个角色宏对应的值分别为 `1U` 和 `2U`，也可直接填写数字。建议使用宏名称，阅读代码时更容易识别板卡用途。
-
-1. 修改 `Board_Config.h` 为目标角色并保存。
-2. 使用 STM32CubeIDE 或 PlatformIO 重新编译工程。
-3. 将调试器连接到对应的 C 板，烧录刚编译的固件。
-4. 烧录另一块板时，切换角色并再次编译，然后连接另一块板烧录。
-
-PlatformIO 命令示例：
+同时检查两块板的编译：
 
 ```bash
-pio run -e cboard_upper
-pio run -e cboard_upper -t upload
+pio run -e cboard_lower -e cboard_upper
 ```
 
-角色选择发生在编译阶段。已烧录的板卡不会因为电脑上修改了头文件而改变角色，需要重新编译并烧录。
+当前 `default_envs = cboard_lower`，所以 `pio run` 和 `pio run -t upload` 默认处理下板。烧录前看日志第一行的 `Processing cboard_lower` 或 `Processing cboard_upper`，并确认调试器连接到相应实物。
 
-## 配置头文件的实现
+## STM32CubeIDE 选择方式
 
-`Core/Inc/Board_Config.h` 中定义了两个角色，并检查选择是否有效：
+[Board_Config.h](Core/Inc/Board_Config.h) 中的当前定义为：
 
 ```c
 #define RM2027_ROLE_LOWER 1U
 #define RM2027_ROLE_UPPER 2U
 
+#ifndef RM2027_BOARD_ROLE
 #define RM2027_BOARD_ROLE RM2027_ROLE_LOWER
-
-#if (RM2027_BOARD_ROLE != RM2027_ROLE_LOWER) && \
-    (RM2027_BOARD_ROLE != RM2027_ROLE_UPPER)
-#error "RM2027_BOARD_ROLE must be 1 or 2"
 #endif
 ```
 
-预处理器会在 C 文件编译前计算 `#if` 条件。选择其他数值时，`#error` 会使编译终止并显示错误信息。
+如果构建参数没有定义 `RM2027_BOARD_ROLE`，头文件会采用默认的下板角色。在 CubeIDE 中可修改 `#ifndef` 内的默认值，然后重新构建所选 Debug 或 Release 配置：
 
-## 运行时单测
+```c
+/* 下板 */
+#define RM2027_BOARD_ROLE RM2027_ROLE_LOWER
 
-`cboard_lower` 上电联动，UART1 发送 C、G、D 或 A 可切换单测或联动。上板为 `cboard_upper`。详细说明见 [双板应用入口](Applacation/README.md)。
+/* 上板 */
+#define RM2027_BOARD_ROLE RM2027_ROLE_UPPER
+```
+
+以上两个定义二选一。若 CubeIDE 的预处理器设置已经定义了 `RM2027_BOARD_ROLE`，则该构建参数优先，头文件的默认值不会生效。工程对角色范围有编译检查，仅接受 1 或 2。
+
+## 当前云台限位读取
+
+上板正式固件和云台观察测试使用不同的配置入口。当前优先测试折叠与俯仰位置，测试文件保存在 `Test/Gimbal_Test/`。
+
+从 C 板工程根目录执行：
+
+```bash
+pio run -c Test/Gimbal_Test/platformio.ini -e cboard_upper
+pio run -c Test/Gimbal_Test/platformio.ini -e cboard_upper -t upload
+```
+
+这个配置额外定义 `RM2027_FOLD_OBSERVE_TEST`，编入 `Gimbal_Observe.c`。测试保持两台达妙电机失能，查询 PMAX 并报告手动移动的范围。上板仅查询云台 CAN2 并发送失能，通过 CAN1 回传位置；下板使用同一测试配置的 `cboard_lower` 接收并从 UART1 输出，其他电机运动控制不启动。
+
+同样显示 `cboard_upper` 时，必须同时核对有没有 `-c Test/Gimbal_Test/platformio.ini`，它决定此次构建是否包含限位观察。恢复正式上板固件时，使用根目录配置的 `pio run -e cboard_upper -t upload`。[限位读取操作与字段说明](Test/Gimbal_Test/云台限位读取接口速查表.md)
+
+## 下板运行时选择
+
+下板固件内部可通过 UART1 大写字符选择模块权限，属于同一份下板固件内的运行模式切换：
+
+| 字符 | 模式 |
+| --- | --- |
+| `A` | 联动 |
+| `C` | 底盘单测 |
+| `G` | Yaw 单测 |
+| `D` | Shoot 单测 |
+
+这些字符不能替代物理 A 拨杆选择控制来源，也不会改变板卡角色或补全待实现的动作。当前规则是物理 A 上位选择遥控、下位选择键盘鼠标，`!` 急停、`x` 释放。新俯仰、摩擦轮和定量吐球仍受实际升起状态、转速就绪及标定进度约束。[远程控制完整说明](Applacation/Remote_Control/远程控制接口速查表.md)
+
+## 入口和代码位置
+
+| 文件 | 作用 |
+| --- | --- |
+| [main.c](Core/Src/main.c) | 根据角色和测试宏选择初始化及主循环入口 |
+| [LowerBoard.c](Applacation/Board/LowerBoard.c) | 下板应用调度、CAN2 启动与电机反馈分发 |
+| [UpperBoard.c](Applacation/Board/UpperBoard.c) | 上板 CAN1 接收、心跳和状态观察 |
+| [Board_Config.h](Core/Inc/Board_Config.h) | 角色常量、默认角色和有效值检查 |
+| [platformio.ini](platformio.ini) | 正式上下板的编译参数与源码选择 |
+
+更多模块入口见 [C 板工程导航](README.md)，实车测试进度见 [当前工程进度](当前工程进度情况.md)。

@@ -1,12 +1,12 @@
 #ifndef RC_ET08_H
-#define RC_ET08_H
+#define RC_ET08_H                         /*!< 防止重复包含 ET08.h。 */
 
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
-#define ET08_FRAME_BYTES 25U
-#define ET08_SWITCH_UNKNOWN 0xFFU
+#define ET08_FRAME_BYTES 25U              /*!< ET08 接收机单个 SBUS 数据帧的长度（字节）。 */
+#define ET08_SWITCH_UNKNOWN 0xFFU         /*!< 拨杆通道值未匹配到有效档位时使用的标记。 */
 
 typedef struct
 {

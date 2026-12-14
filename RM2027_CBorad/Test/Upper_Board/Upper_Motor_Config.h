@@ -3,18 +3,18 @@
   * @brief   上板云台组与 Shoot 组的独立测试配置。
   */
 #ifndef UPPER_MOTOR_CONFIG_H
-#define UPPER_MOTOR_CONFIG_H
+#define UPPER_MOTOR_CONFIG_H              /*!< 防止重复包含 Upper_Motor_Config.h。 */
 
 #include "DM_J4310_2EC_Driver.h"
 #include "3508_Driver.h"
 
-#define UPPER_FOLD_CAN_ID       1U
-#define UPPER_FOLD_MASTER_ID    1U
-#define UPPER_PITCH_CAN_ID      2U
-#define UPPER_PITCH_MASTER_ID   2U
-#define UPPER_FRICTION_RIGHT_ID 3U
-#define UPPER_FRICTION_LEFT_ID  4U
-#define UPPER_FRICTION_REDUCTION 1.0f
+#define UPPER_FOLD_CAN_ID       1U        /*!< 上板 CAN2 上折叠电机的设备 ID。 */
+#define UPPER_FOLD_MASTER_ID    1U        /*!< 折叠电机反馈帧的 CAN 标准 ID。 */
+#define UPPER_PITCH_CAN_ID      2U        /*!< 上板 CAN2 上俯仰电机的设备 ID。 */
+#define UPPER_PITCH_MASTER_ID   2U        /*!< 俯仰电机反馈帧的 CAN 标准 ID。 */
+#define UPPER_FRICTION_RIGHT_ID 3U        /*!< 上板右侧摩擦轮电调的设备 ID。 */
+#define UPPER_FRICTION_LEFT_ID  4U        /*!< 上板左侧摩擦轮电调的设备 ID。 */
+#define UPPER_FRICTION_REDUCTION 1.0f     /*!< 摩擦轮电机转速与轮体转速之比，直驱时为 1。 */
 
 typedef struct
 {

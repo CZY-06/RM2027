@@ -3,7 +3,7 @@
   * @brief   独立实例的位置式 PID，支持滤波、积分优化、前馈及内外部抗饱和。
   */
 #ifndef RM2027_PID_H
-#define RM2027_PID_H
+#define RM2027_PID_H                      /*!< 防止重复包含 PID.h。 */
 
 #include <stdbool.h>
 
