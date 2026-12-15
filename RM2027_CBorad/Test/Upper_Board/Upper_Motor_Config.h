@@ -14,9 +14,9 @@
 #define UPPER_PITCH_MASTER_ID   2U        /*!< 下巴反馈 Master；2026-12-14寄存器读回为2。 */
 #define UPPER_PITCH_HORIZONTAL_RAW 22921U /*!< 2026-12-13记录的“升起、俯仰水平”PITCH原始编码值。 */
 #define UPPER_PITCH_HORIZONTAL_RAD (-3.756f) /*!< 按历史PMAX=12.5由raw换算的水平目标角，rad。 */
-#define UPPER_PITCH_FOLD_HORIZONTAL_RAD (-2.671f) /*!< 历史折叠姿态PITCH角；折叠状态下巴目标，尚未独立确认水平。 */
-#define UPPER_PITCH_HOLD_KP 19.0f         /*!< 下巴MIT位置保持比例增益。 */
-#define UPPER_PITCH_HOLD_KD 4.5f          /*!< 下巴MIT位置保持阻尼。 */
+#define UPPER_PITCH_FOLD_HORIZONTAL_RAD (-2.8033f) /*!< 现场手动折叠标定的下巴目标，rad。 */
+#define UPPER_PITCH_HOLD_KP 100.0f         /*!< 下巴MIT位置保持比例增益。 */
+#define UPPER_PITCH_HOLD_KD 5.0f          /*!< 下巴MIT位置保持阻尼。 */
 #define UPPER_FRICTION_RIGHT_ID 3U        /*!< 上板右侧摩擦轮电调的设备 ID。 */
 #define UPPER_FRICTION_LEFT_ID  4U        /*!< 上板左侧摩擦轮电调的设备 ID。 */
 #define UPPER_FRICTION_REDUCTION 1.0f     /*!< 摩擦轮电机转速与轮体转速之比，直驱时为 1。 */

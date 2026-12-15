@@ -17,8 +17,8 @@ aside{border-left:1px solid #d9e1e6;padding-left:2rem}
 <button id="mouse" disabled>捕获鼠标控制云台</button>
 <p id="status" role="status">未连接</p>
 <dl><dt>W / S</dt><dd>前进 / 后退</dd><dt>A / D</dt><dd>左移 / 右移</dd><dt>Q / E</dt><dd>左旋 / 右旋</dd></dl>
-<p>A 拨杆下位选择键盘鼠标，上位选择遥控。W/S/A/D 平移，Q/E 为手动底盘旋转。点击捕获鼠标后移动鼠标控制云台方向，Esc 退出；俯仰需要上板确认云台已升起。按住空格急停。</p>
-<p>当前固件平移请求为 1.00 m/s，旋转请求为 3.00 rad/s，遥控器满杆使用相同速度。速度由固件中的 TARGET_MPS 和 TARGET_YAW_RADPS 设置，重新编译烧录后生效。</p>
+<p>A 拨杆下位选择键盘鼠标，上位选择遥控。W/S/A/D 平移，Q/E 为手动底盘旋转。Esc 退出鼠标捕获。当前下板 Yaw 停用，俯仰需要上板确认云台已升起。按住空格急停。</p>
+<p>当前固件平移请求为 1.20 m/s，手动旋转请求为 4.00 rad/s，小陀螺为 3.00 rad/s，遥控器满杆使用相同速度。速度由固件中的 TARGET_MPS 和 TARGET_YAW_RADPS 设置，重新编译烧录后生效。</p>
 <p>驾驶从第一周期使用四轮独立 PI 速度闭环，Kp=8、Ki=10，每轮电流给定限幅 ±10000，积分项限幅 ±3000。当前参数按底盘悬空、未安装云台设置。</p>
 <h2>单轮起转测试</h2>
 <button id="single" disabled>右前 ID1 测试 500 ms</button>

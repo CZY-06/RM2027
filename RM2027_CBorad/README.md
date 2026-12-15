@@ -1,8 +1,8 @@
 # RM2027 C 板工程导航
 
-**[单 DAP 与 CAN1 固件升级](CanUpdate/README.md)**　安装自动升级版后，在本目录运行 `./flash` 更新上下板，运行 `./flash check` 只编译和校验。升级前断开执行机构动力、关闭串口监视器。常规 `-t upload` 会覆盖引导程序。
+**[烧录方式](Flashing_Methods/README.md)**　默认双 DAP 分板 SWD，沿用 `pio run -e <环境名> -t upload`。根目录直接 `platformio run --target upload` 烧录默认下板。保留一只 DAP 在下板时用 `./flash single`。
 
-上下 C 板分别构建固件。下板 `cboard_lower` 统一接收 ET08 和 UART1 键盘输入，在 CAN2 上调度四轮底盘、Yaw 和乒乓球运输拨盘。上板 `cboard_upper` 运行 CAN1 双板通信与 UART1 状态观察，折叠轴观察由测试配置启用，折叠轴尚待实车验证。[板卡与构建配置](platformio.ini) · [当前工程进度](当前工程进度情况.md)
+本车双 DAP 联调使用下板 cboard_heading_debug 和上板 cboard_fold_angle_upper。下板负责四轮速度、航向闭环与遥控桥接，Yaw 因同步带故障停用。上板负责颈部让位与下巴限速跟随。正式基础环境为 cboard_lower / cboard_upper。[板卡与构建配置](platformio.ini) · [当前工程进度](当前工程进度情况.md)
 
 **按任务直达**　[改拨杆或键位](Applacation/Remote_Control/远程控制接口速查表.md) · [调用四轮底盘](Applacation/Classic/Classic接口速查表.md) · [调用云台](Applacation/Gimbal/Gimbal接口速查表.md) · [调用运输拨盘](Applacation/Shoot/Shoot接口速查表.md) · [调轮速 PI](Extern/Classic/底盘速度环接口速查表.md) · [查电机驱动](#电机驱动)
 
@@ -43,6 +43,8 @@
 | DM-J4310-2EC | 绑定 CAN_ID、Master ID 与模式，提供 MIT、位置速度、速度和力位混控接口。当前下板 Yaw 使用 MIT。 | [J4310 接口速查表](Motor_Drivers/DM_J4310_2EC接口速查表.md) |
 | DM-J4340-2EC | 提供同类四模式接口。MIT 给定按该驱动器实际的 PMAX、VMAX、TMAX 编码。 | [J4340 接口速查表](Motor_Drivers/DM_J4340_2EC接口速查表.md) |
 | ZDT X42S V2 | 按电机使用的 X 或 Emm 固件分别封装地址、使能、停止、速度、位置和同步命令。 | [X 固件接口速查表](Motor_Drivers/X-ZDT_x42S_V2接口速查表.md) · [Emm 固件接口速查表](Motor_Drivers/Emm-ZDT_x42S_V2接口速查表.md) |
+
+[底盘航向接口](Extern/Classic/底盘航向接口速查表.md) · [BMI088 诊断与航向调试](Extern/IMU/IMU航向使用说明.md)。
 
 ## 调试与验证记录
 

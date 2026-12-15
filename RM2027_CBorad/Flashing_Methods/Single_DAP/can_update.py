@@ -8,7 +8,7 @@ import sys
 import time
 import zlib
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 BUILD = ROOT / ".pio" / "can-build"
 OUT = ROOT / ".pio" / "CanUpdate"
 BASE = 0x08010200
@@ -37,10 +37,10 @@ def validate(image, role, *, boot=False):
         raise ValueError("wrong board role or image type")
 
 
-def package(role, build=BUILD):
+def package(role, build=BUILD, app_prefix="app_"):
     boot = (build / ("boot_" + role) / "firmware.bin").read_bytes()
     validate(boot, role, boot=True)
-    image = (build / ("app_" + role) / "firmware.bin").read_bytes()
+    image = (build / (app_prefix + role) / "firmware.bin").read_bytes()
     image += b"\xff" * (-len(image) % 4)
     validate(image, role)
     crc = zlib.crc32(image)
@@ -54,9 +54,17 @@ def package(role, build=BUILD):
     return factory, header + image
 
 
-def pack(build=BUILD, out=OUT):
-    upper, update = package("upper", build)
-    lower, _ = package("lower", build)
+def build_images(app_prefix="app_"):
+    """从同一份 INI 显式构建两块板的引导和所选应用。"""
+    args = ["pio", "run", "-s", "-j", "2", "-c", "Flashing_Methods/Single_DAP/platformio.ini"]
+    for env in ("boot_lower", "boot_upper", app_prefix + "lower", app_prefix + "upper"):
+        args.extend(["-e", env])
+    subprocess.run(args, cwd=ROOT, check=True, timeout=240)
+
+
+def pack(build=BUILD, out=OUT, app_prefix="app_"):
+    upper, update = package("upper", build, app_prefix)
+    lower, _ = package("lower", build, app_prefix)
     out.mkdir(exist_ok=True)
     for name, content in (("upper-factory.bin", upper), ("lower-factory.bin", lower),
                           ("upper.iap", update), ("lower-app.bin", lower[0x10000:])):
@@ -157,8 +165,7 @@ def main():
     args = parser.parse_args()
     if args.action in ("build", "pack"):
         if args.action == "build":
-            subprocess.run(["pio", "run", "-c", "CanUpdate/platformio.ini", "-j", "2"],
-                           cwd=ROOT, check=True)
+            build_images()
         pack()
         return
     if args.action != "probe":

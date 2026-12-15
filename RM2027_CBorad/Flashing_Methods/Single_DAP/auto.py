@@ -1,23 +1,24 @@
 """One-DAP updater for the paired C boards. SWD on lower, CAN1 to upper."""
 import argparse
-import re
+from pathlib import Path
 import struct
 import subprocess
 import sys
 import time
 import zlib
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from dap import openocd_command, validate_serial
 import can_update as iap
 
-BUILD = iap.ROOT / ".pio/auto-build"
+BUILD = iap.BUILD
 OUT = iap.ROOT / ".pio/auto-images"
 ENTER, RUN, CHECK = 0x41555434, 0x52554E34, 0x43484B34
 
 
 def build_pair():
-    subprocess.run(["pio", "run", "-s", "-j", "2", "-c", "CanUpdate/auto.ini"],
-                   cwd=iap.ROOT, timeout=240, check=True)
-    iap.pack(BUILD, OUT)
+    iap.build_images("auto_app_")
+    iap.pack(BUILD, OUT, "auto_app_")
     image = iap.load(OUT / "upper.iap")
     if image[0x1f8:0x1fc] != b"AUT4":
         raise ValueError("上板应用不支持自动升级，已停止")
@@ -38,13 +39,12 @@ def probe(ports, serial, preferred=None):
     if len(matches) != 1:
         raise OSError(f"检测到多只 DAP（{available}），请用 --serial 指定目标")
     dap = matches[0]
-    if not re.fullmatch(r"[A-Za-z0-9_-]+", dap.serial_number or ""):
-        raise ValueError("DAP 序列号无效")
+    validate_serial(dap.serial_number)
     return dap
 
 
 def swd(dap, commands):
-    subprocess.run(["openocd", "-f", "interface/cmsis-dap.cfg", "-c",
+    subprocess.run([*openocd_command(), "-f", "interface/cmsis-dap.cfg", "-c",
                     f"adapter serial {dap.serial_number}; transport select swd",
                     "-f", "target/stm32f4x.cfg", "-c",
                     "stm32f4x.cpu configure -event examine-end {}; "
@@ -76,7 +76,7 @@ def setup_upper(dap, image):
         "{error \"Pending install, reset upper before setup\"}; "
         "reset halt; flash write_image erase upper-setup.bin 0x08000000 bin; "
         "verify_image upper-setup.bin 0x08000000 bin; reset run")
-    print("上板安装并校验完成。下一步请用下板 DAP 运行 ./flash。")
+    print("上板安装并校验完成。下一步请用下板 DAP 运行 ./flash single。")
 
 
 def update_upper(port, image):
@@ -130,15 +130,22 @@ def finish_lower(dap):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", nargs="?", default="update",
-                        choices=("setup", "update", "check"))
+                        choices=("setup", "update", "check", "select-lower"),
+                        help="update 日常升级，check 仅构建，setup 迁移上板，select-lower 记住下板 DAP。普通版使用 ./flash single manual --help")
     parser.add_argument("--serial", help="CMSIS-DAP serial number")
     args = parser.parse_args()
+    config = iap.ROOT / ".flash-lower"
+    if args.action == "select-lower":
+        from serial.tools.list_ports import comports
+        dap = probe(comports(), args.serial)
+        config.write_text(dap.serial_number + "\n")
+        print(f"已保存下板 DAP {dap.serial_number}，日常运行 ./flash single")
+        return
     image = build_pair()
     if args.action == "check":
         return
     import serial
     from serial.tools.list_ports import comports
-    config = iap.ROOT / ".flash-lower"
     preferred = None
     if args.action == "update" and args.serial is None and config.is_file():
         preferred = config.read_text().strip() or None

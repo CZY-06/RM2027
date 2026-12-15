@@ -117,11 +117,6 @@ static void PollKeyboard(uint32_t now)
     ReleaseControl(now);
     return;
   }
-  if (key == '@' || mouseReceiving)
-  {
-    ParseMouse(key, now);
-    return;
-  }
   if (key == 'x')
   {
     control.Stop = false;
@@ -130,7 +125,13 @@ static void PollKeyboard(uint32_t now)
     wheelRequest = false;
     return;
   }
-  if (control.Source == CONTROL_OFF || control.Stop) return;
+  /* 遥控驾驶忽略普通键鼠字节，急停和释放键已优先处理。 */
+  if (control.Source != CONTROL_KEYBOARD || control.Stop) return;
+  if (key == '@' || mouseReceiving)
+  {
+    ParseMouse(key, now);
+    return;
+  }
   Lower_ModeTypeDef next = mode;
   switch (key)
   {
@@ -173,8 +174,7 @@ void LowerMode_Poll(const RemoteControlTest_InputTypeDef *input)
   PollKeyboard(now);
   if (control.Key && now - lastKeyTick >= 150U) LowerControl_CancelKey();
   if (now - lastMouseTick >= 100U) mouseYaw = mousePitch = 0.0f;
-  bool centred = input->Forward == 0.0f && input->Left == 0.0f &&
-                  input->Turn == 0.0f && input->Pitch == 0.0f;
+  bool centred = input->Forward == 0.0f && input->Left == 0.0f;
   if (source != CONTROL_OFF && !control.Stop && now - changeTick >= 50U &&
       ((source == CONTROL_RADIO && centred) || (source == CONTROL_KEYBOARD && !control.WaitKey)))
   {
@@ -192,7 +192,10 @@ void LowerMode_Poll(const RemoteControlTest_InputTypeDef *input)
   control.RaiseRequested = active && lastRaiseRequested;
   if (active && LowerMode_Allows(LOWER_YAW))
   {
-    control.Yaw = source == CONTROL_RADIO ? input->Turn : mouseYaw;
+#if !defined(RM2027_DISABLE_YAW)
+    bool radioSteersChassis = source == CONTROL_RADIO && input->SB != 0U && LowerMode_Allows(LOWER_CHASSIS);
+    if (!radioSteersChassis) control.Yaw = source == CONTROL_RADIO ? input->Turn : mouseYaw;
+#endif
     if (control.RaiseRequested && control.Raised)
     {
       control.Pitch = source == CONTROL_RADIO ? input->Pitch : mousePitch;
@@ -204,6 +207,7 @@ void LowerMode_Poll(const RemoteControlTest_InputTypeDef *input)
     {
       control.Forward = input->Forward;
       control.Left = input->Left;
+      control.Turn = input->Turn;
     }
     else
     {

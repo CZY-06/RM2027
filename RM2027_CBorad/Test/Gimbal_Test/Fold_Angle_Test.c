@@ -14,7 +14,7 @@
 #define FOLD_DIAGNOSTIC_ID 0x114U         /*!< CAN1 诊断帧 ID，上报 CAN2 接收统计和首次故障原因。 */
 #define FOLD_MOTION_ID 0x115U             /*!< CAN1 运动反馈帧 ID，上报实测速度、转矩、转矩峰值和电机状态。 */
 #define LINK_TIMEOUT_MS 200U              /*!< 板间通信超时（ms），上板检查命令帧，下板检查状态帧。 */
-#define FEEDBACK_TIMEOUT_MS 100U          /*!< 折叠电机反馈有效期（ms），达到时限即判为过期。 */
+#define FEEDBACK_TIMEOUT_MS 500U          /*!< 折叠电机反馈有效期（ms），达到时限即判为过期。 */
 #define CONTROL_PERIOD_MS 10U             /*!< 角度环标称更新周期（ms），同时限制电机指令的最短发送间隔。 */
 #define FEEDBACK_JUMP_RAD 0.20f           /*!< 相邻位置采样允许的最大变化量（rad），超过即触发跳变保护。 */
 #define WRONG_DIRECTION_RAD 0.04f         /*!< 角度误差比本次最小误差增加此值（rad）时，开始观察回位。 */
@@ -22,9 +22,9 @@
 #define DIRECTION_WINDOW_MS 500U          /*!< 回位观察窗口（ms），每个窗口结束时检查回位量。 */
 #define RETURN_PROGRESS_RAD 0.005f        /*!< 窗口结束时，角度误差须比窗口内最大值至少减小此量（rad）。 */
 #define ACTUAL_SPEED_LIMIT_RADPS 1.50f    /*!< 实测角速度阈值（rad/s），按行程或保持的持续时间判定。 */
-#define MOTION_FEEDFORWARD_NM 1.20f       /*!< 升起动作的前馈转矩幅值上限（N·m），给定值随目标速度变化。 */
-#define FOLD_FEEDFORWARD_NM 1.80f         /*!< 折叠动作的前馈转矩幅值上限（N·m），给定值随目标速度变化。 */
-#define HOLD_KP_FACTOR 1.65f              /*!< 首次到位后，角度环比例增益相对行程增益的倍数。 */
+#define MOTION_FEEDFORWARD_NM 2.50f       /*!< 升起动作的前馈转矩幅值上限（N·m），给定值随目标速度变化。 */
+#define FOLD_FEEDFORWARD_NM 3.50f         /*!< 折叠动作的前馈转矩幅值上限（N·m），给定值随目标速度变化。 */
+#define HOLD_KP_FACTOR 2.50f              /*!< 首次到位后，角度环比例增益相对行程增益的倍数。 */
 #define HOLD_RECOVERY_MAX_RAD 0.45f       /*!< 保持阶段允许的最大位置偏差（rad），超过立即停机。 */
 #define HOLD_RANGE_MARGIN_RAD 0.30f       /*!< 保持阶段两端软限位外的恢复余量（rad）。 */
 #define HOLD_OVERSPEED_MS 120U            /*!< 保持阶段实测超速需持续此时间（ms）才判故障。 */
@@ -32,6 +32,15 @@
 #define FOLD_SPEED_LIMIT_RADPS 0.48f      /*!< 折叠动作的目标角速度绝对值上限（rad/s）。 */
 #define DEVICE_TIMEOUT_TICKS 2000U        /*!< 驱动器 CAN 超时计数，每计数 50 μs，2000 对应 100 ms。 */
 #define REQUIRED_PARAMETERS 31U           /*!< 参数就绪掩码，位 0～4 分别对应模式、PMAX、VMAX、TMAX、TIMEOUT。 */
+
+#ifndef RM2027_FOLD_LEVEL_CLEARANCE_RAD
+#define RM2027_FOLD_LEVEL_CLEARANCE_RAD (-1.0300f) /*!< 颈部折叠目标兼实测让位边界，rad。 */
+#endif
+#define ORIGINAL_FOLD_LIMIT_RAD (-0.958f) /*!< 原机构折叠位置，配置的让位边界须位于其升起侧。 */
+#define LEVEL_FOLD_LEAD_RAD 0.05f         /*!< 折叠时颈部沿目标方向先行的最大要求，rad。 */
+#define LEVEL_PITCH_RATE_RADPS 1.50f      /*!< 下巴 MIT 位置给定的最大变化率，rad/s。 */
+#define LEVEL_PROGRESS_MS 10000U          /*!< 两轴让位或追踪无进展的判定窗口，ms。 */
+#define LEVEL_PROGRESS_RAD 0.02f          /*!< 窗口内认可的最小角度改善量，rad。 */
 
 enum { FOLD_STOP, FOLD_CLOSED, FOLD_RAISED };
 enum { PHASE_STOP, PHASE_WAIT, PHASE_ALIGN, PHASE_ENABLE, PHASE_RUN, PHASE_FAULT };
@@ -56,7 +65,7 @@ void FoldAngle_StructInit(FoldAngle_InitTypeDef *config)
 {
   if (config == NULL) return;
   *config = (FoldAngle_InitTypeDef){
-    .FoldRad = -0.958f, .RaisedRad = -2.040f, .Kp = 1.0f,
+    .FoldRad = RM2027_FOLD_LEVEL_CLEARANCE_RAD, .RaisedRad = -2.040f, .Kp = 1.5f,
     .VelocityLimit = 0.90f, .MotorKd = 5.0f, .PositionTolerance = 0.05f,
     .Ki = 0.30f, .IntegralLimit = 0.06f
   };
@@ -97,11 +106,61 @@ static bool havePosition, targetReached;
 static bool pitchEnableSent, foldClearSent, pitchClearSent, pitchTurn;
 static uint32_t overSpeedTick, foldControlTick;
 static bool overSpeedActive;
+static float neckStart, neckReference, pitchSetpoint, pitchReferenceError;
+static uint32_t neckProgressTick, pitchProgressTick, pitchCommandTick;
+static bool pitchReleased, pitchWatching;
+
+static void StartLevelMotion(float pitchMeasured, uint32_t now)
+{
+  neckStart = neckReference = measured;
+  pitchSetpoint = pitchMeasured;
+  pitchCommandTick = neckProgressTick = pitchProgressTick = now;
+  pitchReleased = pitchWatching = false;
+}
+
+/** @brief 等颈部沿目标方向让位，再监测下巴实测位置向最终目标的进展。 */
+static bool LevelFault(float pitchMeasured, uint32_t now)
+{
+  float direction = neckStart > settings.FoldRad ? -1.0f : 1.0f;
+  float lead = fminf(LEVEL_FOLD_LEAD_RAD, 0.7f * fabsf(settings.FoldRad - neckStart));
+  bool ready = measured <= settings.FoldRad;
+  if (action == FOLD_CLOSED)
+  {
+    ready = direction * (measured - neckStart) >= lead ||
+            direction * (measured - settings.FoldRad) >= 0.0f;
+  }
+  if (!ready)
+  {
+    if (pitchReleased) return true;
+    if (direction * (measured - neckReference) >= LEVEL_PROGRESS_RAD)
+    {
+      neckReference = measured;
+      neckProgressTick = now;
+    }
+    return now - neckProgressTick >= LEVEL_PROGRESS_MS;
+  }
+  pitchReleased = true;
+  float goal = action == FOLD_CLOSED ? UPPER_PITCH_FOLD_HORIZONTAL_RAD : UPPER_PITCH_HORIZONTAL_RAD;
+  float error = fabsf(goal - pitchMeasured);
+  if (error <= settings.PositionTolerance)
+  {
+    pitchWatching = false;
+    return false;
+  }
+  if (!pitchWatching || pitchReferenceError - error >= LEVEL_PROGRESS_RAD)
+  {
+    pitchWatching = true;
+    pitchReferenceError = error;
+    pitchProgressTick = now;
+  }
+  return now - pitchProgressTick >= LEVEL_PROGRESS_MS;
+}
+
 
 static bool ValidConfig(const FoldAngle_InitTypeDef *config)
 {
   return config != NULL && isfinite(config->FoldRad) && isfinite(config->RaisedRad) &&
-      config->RaisedRad < config->FoldRad && isfinite(config->Kp) && config->Kp > 0.0f &&
+      config->RaisedRad < config->FoldRad && config->FoldRad < ORIGINAL_FOLD_LIMIT_RAD && isfinite(config->Kp) && config->Kp > 0.0f &&
       isfinite(config->Ki) && config->Ki >= 0.0f &&
       isfinite(config->IntegralLimit) && config->IntegralLimit >= 0.0f &&
       config->IntegralLimit <= config->VelocityLimit && isfinite(config->VelocityLimit) && config->VelocityLimit > 0.0f &&
@@ -467,6 +526,8 @@ void FoldAngle_Poll(void)
   uint16_t currentRaw = torqueRaw;
   uint32_t sampleTick = feedbackTick;
   uint8_t pitchStateNow = pitchState;
+  bool pitchFresh = pitchFeedbackCount && now - pitchFeedbackTick < FEEDBACK_TIMEOUT_MS;
+  float pitchMeasured = ((float)pitchPositionRaw * 2.0f / 65535.0f - 1.0f) * 12.5f;
   __set_PRIMASK(irq);
   measured = ((float)raw * 2.0f / 65535.0f - 1.0f) * limits.PositionMaxRad;
   actualSpeed = ((float)speedRaw * 2.0f / 4095.0f - 1.0f) * limits.VelocityMaxRadps;
@@ -492,15 +553,16 @@ void FoldAngle_Poll(void)
         holdMode ? HOLD_OVERSPEED_MS : TRAVEL_OVERSPEED_MS);
     /* D(0x0D)=通讯丢失是失能/停止后的超时状态，未进入RUN前允许重新使能清除。 */
     bool stateBad = state > 1U && !(phase != PHASE_RUN && state == 13U);
-    /* 下巴反馈仅用于观测；启动门槛先按已验证可动的颈部路径，不要求下巴状态1。 */
-    if (!linked || !fresh || !validMode || stateBad ||
+    /* 顺序联动以两轴新鲜反馈为基础，运行中失能时停止。 */
+    bool pitchBad = phase == PHASE_RUN && pitchStateNow != 1U;
+    if (!linked || !fresh || !validMode || stateBad || !pitchFresh || pitchBad ||
         parameters != REQUIRED_PARAMETERS || !timeoutReady ||
         overSpeedFault ||
         (phase == PHASE_RUN && state != 1U))
     {
-      faultReason = (!fresh ? FAULT_FEEDBACK : 0U) |
+      faultReason = ((!fresh || !pitchFresh) ? FAULT_FEEDBACK : 0U) |
                     (overSpeedFault ? FAULT_SPEED : 0U) |
-                    ((stateBad || (phase == PHASE_RUN && state != 1U)) ? FAULT_MOTOR : 0U) |
+                    ((stateBad || pitchBad || (phase == PHASE_RUN && state != 1U)) ? FAULT_MOTOR : 0U) |
                     ((!validMode || parameters != REQUIRED_PARAMETERS || !timeoutReady) ? FAULT_OTHER : 0U);
       phase = PHASE_FAULT;
       Stop();
@@ -517,6 +579,7 @@ void FoldAngle_Poll(void)
         targetReached = false;
         watchingDirection = false;
         PID_Reset(&anglePID);
+        StartLevelMotion(pitchMeasured, now);
         closestError = fabsf(target - measured);
         previousPosition = measured;
         havePosition = true;
@@ -526,6 +589,15 @@ void FoldAngle_Poll(void)
         phase = PHASE_WAIT;
         Stop();
       }
+    }
+  }
+  if (phase == PHASE_RUN)
+  {
+    if (LevelFault(pitchMeasured, now))
+    {
+      faultReason = FAULT_OTHER;
+      phase = PHASE_FAULT;
+      Stop();
     }
   }
   if (phase == PHASE_RUN)
@@ -675,12 +747,13 @@ void FoldAngle_Poll(void)
       if (SendMotor(pitch.CommandID, 8U, clear) == HAL_OK) pitchClearSent = true;
       return;
     }
-    /* 颈部必须本次使能后状态1；下巴反馈不作为启动硬门槛。 */
+    /* 取得两轴使能反馈后，按下巴当前位置初始化随动目标。 */
     bool foldEnabledNow = state == 1U && fresh && now - sampleTick < now - enableTick;
-    if (foldEnabledNow)
+    if (foldEnabledNow && pitchFresh && pitchStateNow == 1U)
     {
       phase = PHASE_RUN;
       foldControlTick = now;
+      StartLevelMotion(pitchMeasured, now);
       closestError = fabsf(target - measured);
       previousPosition = measured;
       havePosition = true;
@@ -708,21 +781,12 @@ void FoldAngle_Poll(void)
   if (pitchTurn)
   {
     DM_MITRangeTypeDef pitchLimits = {12.5f, 30.0f, 10.0f};
-    /* 下巴水平目标随颈部实测角度插值，避免先追固定端点再被机构带动。 */
-    float pitchTarget;
-    if (measured <= settings.RaisedRad)
+    float pitchTarget = pitchSetpoint;
+    if (pitchReleased)
     {
-      pitchTarget = UPPER_PITCH_HORIZONTAL_RAD;
-    }
-    else if (measured >= settings.FoldRad)
-    {
-      pitchTarget = UPPER_PITCH_FOLD_HORIZONTAL_RAD;
-    }
-    else
-    {
-      float ratio = (measured - settings.RaisedRad) / (settings.FoldRad - settings.RaisedRad);
-      pitchTarget = UPPER_PITCH_HORIZONTAL_RAD +
-          ratio * (UPPER_PITCH_FOLD_HORIZONTAL_RAD - UPPER_PITCH_HORIZONTAL_RAD);
+      float goal = action == FOLD_CLOSED ? UPPER_PITCH_FOLD_HORIZONTAL_RAD : UPPER_PITCH_HORIZONTAL_RAD;
+      float step = LEVEL_PITCH_RATE_RADPS * fminf((now - pitchCommandTick) * 0.001f, 0.02f);
+      pitchTarget += fminf(step, fmaxf(-step, goal - pitchTarget));
     }
     DM_MITCommandTypeDef pitchCommand = {
       .PositionRad = pitchTarget,
@@ -734,7 +798,12 @@ void FoldAngle_Poll(void)
     uint8_t pitchData[8];
     HAL_StatusTypeDef pitchResult = DM_EncodeMIT(&pitchLimits, &pitchCommand, pitchData) ?
         SendMotor(pitch.CommandID, 8U, pitchData) : HAL_ERROR;
-    if (pitchResult == HAL_OK) pitchTurn = false;
+    if (pitchResult == HAL_OK)
+    {
+      pitchTurn = false;
+      pitchCommandTick = now;
+      pitchSetpoint = pitchTarget;
+    }
     if (pitchResult != HAL_OK && pitchResult != HAL_BUSY)
     {
       faultReason = FAULT_SEND;
@@ -823,6 +892,11 @@ void FoldAngle_TestSetMeasured(float position, float speed)
   torqueRaw = 2048U;
   feedbackTick = HAL_GetTick();
   feedbackCount++;
+}
+
+void FoldAngle_TestSetPitchMeasured(float position)
+{
+  pitchPositionRaw = (uint16_t)((position / 12.5f + 1.0f) * 32767.5f);
 }
 
 uint8_t FoldAngle_TestPhase(void) { return phase; }

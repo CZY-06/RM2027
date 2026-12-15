@@ -17,20 +17,30 @@ target = build / "STM32F407IGHX_FLASH.pio.ld"
 script = source.read_text().replace(" (READONLY) :", " :")
 # Only the opt-in CAN update targets use partitioned flash.
 name = env.subst("$PIOENV")
-tags = {"boot_lower": b"BLO2", "boot_upper": b"BUP4", "app_lower": b"CLO1", "app_upper": b"CUP1"}
+tags = {"boot_lower": b"BLO2", "boot_upper": b"BUP4", "app_lower": b"CLO1", "app_upper": b"CUP1",
+        "auto_app_lower": b"CLO1", "auto_app_upper": b"CUP1"}
 if name in tags:
+    # 保留原版模块相对于应用、Core 和 Drivers 的链接次序，避免目录改名改变固件 CRC。
+    def update_link_sources(target, source, env, for_signature):
+        def source_key(node):
+            path = str(node)
+            return path.replace("/Flashing_Methods/Single_DAP/", "/CanUpdate/")
+        return sorted(source, key=source_key)
+
+    env.Replace(UPDATE_LINK_SOURCES=update_link_sources,
+                LINKCOM=env["LINKCOM"].replace("$SOURCES", "$UPDATE_LINK_SOURCES"))
     original = "ORIGIN = 0x8000000,   LENGTH = 1024K"
     if script.count(original) != 1:
         raise ValueError("Check F407 flash layout before building CAN update images")
     if any(target.startswith("upload") for target in COMMAND_LINE_TARGETS):
-        raise ValueError("Raw upload disabled. Use CanUpdate/can_update.py build and the factory image.")
+        raise ValueError("Raw upload disabled. Use ./flash single check and the appropriate factory image.")
     if name.startswith("boot_"):
         layout = "ORIGIN = 0x08000000, LENGTH = 64K"
     else:
-        limit = "0x1FE00" if name == "app_upper" else "0x6FE00"
+        limit = "0x1FE00" if name.endswith("app_upper") else "0x6FE00"
         layout = f"ORIGIN = 0x08010200, LENGTH = {limit}"
     tag = int.from_bytes(tags[name], "little")
-    extra = ". = 0x1F8; LONG(0x34545541); " if name == "app_upper" else ""
+    extra = ". = 0x1F8; LONG(0x34545541); " if name.endswith("app_upper") else ""
     marker = "KEEP(*(.isr_vector))"
     if script.count(marker) != 1:
         raise ValueError("Missing or ambiguous vector table")

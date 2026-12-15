@@ -1,6 +1,6 @@
 # 单 DAP 自动升级双 C 板
 
-两块 STM32F407IGH6 C 板完成首次安装后，只需把一只 Horco DAP 留在下板。电脑通过串口和下板 CAN1 更新上板，通过 SWD 更新下板。**日常运行 `./flash`，无需手动复位。**
+两块 STM32F407IGH6 C 板完成首次安装后，只需把一只 Horco DAP 留在下板。电脑通过串口和下板 CAN1 更新上板，通过 SWD 更新下板。**日常运行 `./flash single`，无需手动复位。**
 
 > 升级前断开执行机构动力，保持两块控制板和通信接口稳定供电。关闭键控网页的串口连接和串口监视器。写入期间不要断电。两块板依次更新，中途失败时可能运行不同版本，请保持动力断开。
 
@@ -16,15 +16,15 @@ cd RM2027_CBorad
 | 电脑同时接着两只 DAP | [选择下板探针](#两只-dap-同时连接) |
 | 下板已有 BLO2，上板已有 BUP3 或需重装 BUP4 应用 | [迁移上板](#迁移上板) |
 | 空板、普通裸机固件或引导程序被覆盖 | [首次安装](#首次安装) |
-| 只想编译，不接硬件 | `./flash check` |
+| 只想编译，不接硬件 | `./flash single check` |
 
 ## 日常升级
 
 ```sh
-./flash
+./flash single
 ```
 
-默认构建[键鼠联调版](pair.ini)，下板为 `cboard_gimbal_rc_lower`，上板为 `cboard_fold_angle_upper`。输出在 `.pio/auto-images/`。脚本先核对下板引导标记和 Flash 容量，通过 SWD 复位下板，再经 CAN1 唤起上板。上板安装并重启后，运行中的应用需确认目标 CRC32，脚本才会校验或写入下板应用并检查向量表地址。
+默认构建[键鼠联调版](platformio.ini)，下板为 `cboard_gimbal_rc_lower`，上板为 `cboard_fold_angle_upper`。输出在 `.pio/auto-images/`。脚本先核对下板引导标记和 Flash 容量，通过 SWD 复位下板，再经 CAN1 唤起上板。上板安装并重启后，运行中的应用需确认目标 CRC32，脚本才会校验或写入下板应用并检查向量表地址。
 
 **成功时应同时看到以下两条消息**，具体 CRC32 以本次构建为准。
 
@@ -42,21 +42,21 @@ cd RM2027_CBorad
 临时指定下板时，把下方引号内的文字替换成实际序列号。
 
 ```sh
-./flash --serial '下板DAP序列号'
+./flash single --serial '下板DAP序列号'
 ```
 
-经常双探针联调时，可在本目录保存一次下板序列号，以后直接运行 `./flash`。
+经常双探针联调时，可在本目录保存一次下板序列号，以后直接运行 `./flash single`。
 
 ```sh
-printf '%s\n' '下板DAP序列号' > .flash-lower
-./flash
+./flash single select-lower --serial '下板DAP序列号'
+./flash single
 ```
 
 `--serial` 优先。未指定时，只有一只 Horco DAP 就选这一只，多只时才使用 `.flash-lower`。该文件由 Git 忽略，换电脑后需重新设置。找不到指定探针时脚本停止。`setup` 忽略下板偏好，多只探针时必须指定上板。
 
 ## 环境与接线
 
-Linux 下需能运行 `pio`、`python3` 和 `openocd`，且运行脚本的 Python 环境已安装 `pyserial`。自动选择探针支持带虚拟串口的 Horco CMSIS-DAP，USB VID/PID 为 `faed:4870`。日常 SWD 接下板，首次安装时一只 DAP 可断电后轮流接两块板。
+Linux 下需能运行 `pio` 和 `python3`，烧录或选择探针时需要 pyserial。脚本优先使用 PATH 中的 OpenOCD，其次使用 PlatformIO 随附版本。首次安装示例直接调用 openocd，需要该命令可用。自动选择探针支持带虚拟串口的 Horco CMSIS-DAP，USB VID/PID 为 `faed:4870`。日常 SWD 接下板，首次安装时一只 DAP 可断电后轮流接两块板。
 
 | 连接 | 工程配置 |
 | --- | --- |
@@ -68,15 +68,15 @@ Linux 下需能运行 `pio`、`python3` 和 `openocd`，且运行脚本的 Pytho
 
 ## 迁移上板
 
-已有 BLO2 下板时，先备份上板原固件，断电后将 SWD 接上板。恢复控制板供电，只有一只 DAP 时执行 `./flash setup`。两只 DAP 同时接入时使用以下命令。
+已有 BLO2 下板时，先备份上板原固件，断电后将 SWD 接上板。恢复控制板供电，只有一只 DAP 时执行 `./flash single setup`。两只 DAP 同时接入时使用以下命令。
 
 ```sh
-./flash setup --serial '上板DAP序列号'
+./flash single setup --serial '上板DAP序列号'
 ```
 
 此步骤通过 SWD 写入 BUP4 和支持自动升级的上板应用，无需把 UART1 换到上板。脚本只接受已有 BUP3 或 BUP4 标记的上板，保留暂存区和尾部数据。若提示 `Pending install`，先复位上板，等待上一次安装完成。
 
-校验成功后断电，将 SWD 和串口接回下板。两板重新供电后运行 `./flash`。日常无需重复 `setup`。
+校验成功后断电，将 SWD 和串口接回下板。两板重新供电后运行 `./flash single`。日常无需重复 `setup`。
 
 ## 首次安装
 
@@ -85,7 +85,7 @@ Linux 下需能运行 `pio`、`python3` 和 `openocd`，且运行脚本的 Pytho
 1. 先生成自动升级版的两份完整镜像。
 
    ```sh
-   ./flash check
+   ./flash single check
    ```
 
 2. 将 SWD 接到上板，供电后写入上板镜像。上板完整镜像覆盖扇区 0–8，包含使旧暂存内容失效的标记。
@@ -102,7 +102,7 @@ Linux 下需能运行 `pio`、`python3` 和 `openocd`，且运行脚本的 Pytho
      -c "program .pio/auto-images/lower-factory.bin verify reset exit 0x08000000"
    ```
 
-4. 确认两次均出现 `Verified OK`，等两板应用启动后运行 `./flash` 检查自动唤起和校验流程。
+4. 确认两次均出现 `Verified OK`，等两板应用启动后运行 `./flash single` 检查自动唤起和校验流程。
 
 > 常规工程和测试工程的 `pio run … -t upload` 会覆盖引导程序。升级专用的四个构建目标已禁用直接上传。请勿将普通 `firmware.bin` 当成 `upper.iap` 使用。
 
@@ -117,29 +117,29 @@ Linux 下需能运行 `pio`、`python3` 和 `openocd`，且运行脚本的 Pytho
 | 未收到自动升级握手、`CAN timeout` | 检查两板供电、CAN1 接线与端接，确认上板已安装 BUP4 和自动升级应用。 |
 | 上板应用尚未确认运行 | 本轮尚未擦写下板。等待上板启动再重试，持续无响应时用上板 SWD 恢复。 |
 | `Lower application did not start` 或下板校验失败 | 保持动力断开，核对下板镜像和 SWD，必要时用下板完整镜像恢复。 |
-| 手动工具提示 `no boot beacon` | 检查串口号，在工具进入等待后同时复位两板。已安装自动版时直接用 `./flash`。 |
+| 手动工具提示 `no boot beacon` | 检查串口号，在工具进入等待后同时复位两板。已安装自动版时直接用 `./flash single`。 |
 
-自动流程失败后，先排除原因，再运行 `./flash`。若上板正在恢复安装，等待复制完成。引导程序被覆盖时，按[首次安装](#首次安装)用 SWD 恢复对应板。
+自动流程失败后，先排除原因，再运行 `./flash single`。若上板正在恢复安装，等待复制完成。引导程序被覆盖时，按[首次安装](#首次安装)用 SWD 恢复对应板。
 
 ## 手动升级普通版
 
 [手动工具](can_update.py) 默认构建 `cboard_lower` 和 `cboard_upper` 对应的普通应用，输出在 `.pio/CanUpdate/`。需要安装普通版时，先运行下方构建命令，再将首次安装命令中的 `.pio/auto-images/` 替换为 `.pio/CanUpdate/`。保持两套镜像分开。
 
 ```sh
-python3 CanUpdate/can_update.py build
-python3 CanUpdate/can_update.py check
+./flash single manual build
+./flash single manual check
 ```
 
 将示例串口换成下板实际设备。先用 `probe` 检查握手，看到等待提示后同时复位两板。工具等待下板连续三次发出 `CBOARD-IAP2`，再查询上板。握手后两板留在引导模式，复位可退出。
 
 ```sh
-python3 CanUpdate/can_update.py probe --port /dev/ttyACM0
+./flash single manual probe --port /dev/ttyACM0
 ```
 
 以下命令只更新上板。看到等待提示后再次同时复位两板，安装校验成功或提示 `already current` 后复位两板启动应用。可用 `--image` 指定兼容的 `upper.iap`。不支持自动唤起的旧应用会使后续自动升级失效。
 
 ```sh
-python3 CanUpdate/can_update.py send --port /dev/ttyACM0
+./flash single manual send --port /dev/ttyACM0
 ```
 
 ## 验证范围
@@ -147,10 +147,10 @@ python3 CanUpdate/can_update.py send --port /dev/ttyACM0
 构建两套镜像后，可以用下列命令运行主机测试。需要 C 编译器和 POSIX 伪串口。测试覆盖镜像校验、探针选择、同版本跳过、串口与 CAN 重试、暂存边界和模拟断电恢复。
 
 ```sh
-./flash check
-python3 -B CanUpdate/tests/test_update.py --auto -v
-python3 CanUpdate/can_update.py build
-python3 -B CanUpdate/tests/test_update.py -v
+./flash single check
+python3 -B Test/Flashing_Methods/test_update.py --auto -v
+./flash single manual build
+python3 -B Test/Flashing_Methods/test_update.py -v
 ```
 
 - 实板手动模式已完成不同版本上板固件的 CAN1 传输与校验。
@@ -178,3 +178,5 @@ python3 -B CanUpdate/tests/test_update.py -v
 UART 请求保留 E7 B1 同步字节。其余每个字节拆为两字节，高四位加 0x80，低四位加 0x90，避免有效请求被识别为 ASCII 键盘输入。回复不编码。解码后的每包由 E7 B1、命令、数据字数、32 位参数、32 位值、最多 256 字节数据及 CRC32 组成。多字节字段用小端序，CRC32 覆盖编码前除 CRC 自身以外的全部字段，与 Python zlib.crc32 一致。回复将命令最高位置 1，字数为零，值字段为状态码。
 
 CAN1 使用 8 字节扩展数据帧，两个小端 32 位字段。请求 ID 为 0x18CE1000 加命令号，回复为 0x18CE1100 加命令号。命令依次为 HELLO、BEGIN、DATA、FINISH，编号 1–4。自动版通过 HELLO 的参数区分进入引导程序、启动已校验应用和查询应用版本，兼容下板已有的 BLO2。DATA 按字节偏移逐字确认，可重发相同内容。BEGIN 和 FINISH 携带应用长度和 CRC32。BEGIN 返回状态码 8 表示已是相同固件，状态码 7 表示会话状态异常或待恢复。下板每帧最多尝试三次。上位机收到明确的可重试错误才重发，串口无应答则停止。
+
+模块接口和编译宏见[接口速查表](接口速查表.md)。

@@ -43,7 +43,10 @@ typedef struct
 {
   Classic_ControlSource Source;        /*!< 当前输出来源。 */
   uint8_t RemoteOnline, RemoteArmed;   /*!< 接收状态、是否已回中取得控制资格。 */
-  float ForwardMps, LeftMps, YawRadps; /*!< 当前选中的车体系请求。 */
+  float ForwardMps, LeftMps, YawRadps; /*!< 当前选中的车体系请求，YawRadps 为航向环处理后的最终值。 */
+  float IntentYawRadps;                /*!< 遥控/键鼠给出的开环转向意图，rad/s。 */
+  float TargetScale;                   /*!< 四轮目标超过软件上限时的等比例缩放系数。 */
+  uint8_t TargetSaturated;             /*!< 1 表示四轮目标曾按上限缩放。 */
   Classic_FeedbackTypeDef Feedback[4]; /*!< 右前、左前、左后、右后。 */
   float WheelMps[4];                   /*!< 按电机正方向计算的轮缘速度。 */
   float TargetRPM[4];                  /*!< 四轮速度 PI 的目标转子转速，rpm。 */
@@ -62,8 +65,26 @@ typedef struct
   uint32_t TxQueued;                   /*!< 成功交给 bxCAN 发送邮箱的帧数。 */
   uint32_t TxFailed;                   /*!< 邮箱忙或提交失败次数。 */
   uint32_t Rejected;                   /*!< 无效或未满足启动条件的请求数。 */
+  uint32_t CurrentLimitHits[4];        /*!< 各轮速度环输出触及 CurrentLimit 的周期数。 */
   uint32_t CanESR;                     /*!< bxCAN 错误状态寄存器快照。 */
   Classic_SingleWheelResultTypeDef SingleTest; /*!< 最近一次单轮测试结果，结束后保留。 */
+  uint8_t HeadingBranch;               /*!< Chassis_Heading_Branch，0 待机、1 保持、2 手动、3 小陀螺、4 回退。 */
+  uint8_t ImuReady;                    /*!< IMU 已标定且采样新鲜。 */
+  uint8_t ImuCalibrated;               /*!< IMU 已完成静止零偏标定。 */
+  uint8_t ImuFallback;                 /*!< 当前因 IMU 未就绪退回开环转向。 */
+  uint16_t ImuAccelId, ImuGyroId;      /*!< 读回的 BMI088 芯片 ID。 */
+  uint32_t ImuDeviceErrorMask;         /*!< BMI088 初始化错误位。 */
+  uint32_t ImuSamples, ImuSampleErrors; /*!< 有效采样和错误次数。 */
+  uint32_t ImuGaps, ImuCalibrationRestarts; /*!< 采样间隔过大和零偏重标次数。 */
+  uint32_t ImuIntervalUs, ImuJitterUs, ImuRateHz; /*!< 最近间隔、最大抖动和实测采样率。 */
+  uint32_t HeadingRecaptures, HeadingFaults; /*!< 航向重新捕获和 IMU 回退次数。 */
+  float ImuHeadingRad;                 /*!< 相对航向，rad。 */
+  float TargetHeadingRad;              /*!< 航向保持目标，rad。 */
+  float YawRateRadps, TargetYawRateRadps, CommandYawRateRadps; /*!< 实测、目标及最终旋转角速度。 */
+  float ImuGyroRadps[3];               /*!< 减零偏后三轴角速度，rad/s。 */
+  float ImuGyroRawRadps[3];            /*!< 原始三轴角速度，rad/s。 */
+  float ImuGyroBiasRadps[3];           /*!< 静止零偏，rad/s。 */
+  float ImuAccelMps2[3];               /*!< 三轴加速度，m/s²。 */
 } Classic_StatusTypeDef;
 
 extern volatile Classic_StatusTypeDef classic_status;

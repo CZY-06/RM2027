@@ -12,7 +12,8 @@ from types import SimpleNamespace
 import zlib
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent))
+MODULE = HERE.parents[1] / "Flashing_Methods/Single_DAP"
+sys.path.insert(0, str(MODULE))
 import can_update as pc
 import auto
 
@@ -61,7 +62,7 @@ class Update(unittest.TestCase):
         cls.addClassCleanup(cls.tmp.cleanup)
         cls.so = Path(cls.tmp.name) / "protocol.so"
         subprocess.run(["cc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
-                        "-DHOST_TEST", "-shared", "-fPIC", "-I", HERE.parent, HERE.parent / "update.c",
+                        "-DHOST_TEST", "-shared", "-fPIC", "-I", MODULE, MODULE / "update.c",
                         HERE / "flash_model.c", "-o", cls.so], check=True)
         cls.image = pc.load(pc.OUT / "upper.iap")
         cls.factory = (pc.OUT / "upper-factory.bin").read_bytes()

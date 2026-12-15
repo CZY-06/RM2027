@@ -1,9 +1,9 @@
 #include "auto_boot.h"
-#include "../update.h"
+#include "update.h"
 #include "can.h"
 
 /* The normal CAN1 link uses bank 0 / FIFO1. Reserve one exact extended ID. */
-#define AUTO_ID (REQUEST_ID | HELLO)
+#define AUTO_ID (REQUEST_ID | HELLO)      /*!< 上板应用自动唤起及 CRC 查询的 CAN1 扩展 ID。 */
 
 void AutoBoot_Init(void)
 {

@@ -32,7 +32,9 @@
 #include "auto_boot.h"
 #endif
 #include "Remote_Control_test.h"
-#if defined(RM2027_FOLD_ANGLE_TEST)
+#if defined(RM2027_IMU_DIAG)
+#include "Imu_Diagnostic.h"
+#elif defined(RM2027_FOLD_ANGLE_TEST)
 #include "Fold_Angle_Test.h"
 #endif
 #if defined(RM2027_GIMBAL_RELAY)
@@ -120,7 +122,9 @@ int main(void)
   MX_TIM10_Init();
   MX_CAN2_Init();
   /* USER CODE BEGIN 2 */
-#if defined(RM2027_FOLD_ANGLE_TEST)
+#if defined(RM2027_IMU_DIAG)
+  ImuDiagnostic_Init();
+#elif defined(RM2027_FOLD_ANGLE_TEST)
   FoldAngle_InitTypeDef config;
   FoldAngle_StructInit(&config);
   if (FoldAngle_Init(&hcan1, &hcan2, &huart1, &config) != HAL_OK) Error_Handler();
@@ -158,7 +162,9 @@ int main(void)
 #ifdef CAN_AUTOBOOT
     AutoBoot_Poll();
 #endif
-#if defined(RM2027_FOLD_ANGLE_TEST)
+#if defined(RM2027_IMU_DIAG)
+    ImuDiagnostic_Poll();
+#elif defined(RM2027_FOLD_ANGLE_TEST)
     FoldAngle_Poll();
 #elif defined(RM2027_GIMBAL_RELAY)
 #if RM2027_BOARD_ROLE == RM2027_ROLE_UPPER

@@ -29,7 +29,7 @@ CAN1 用于两板互连。双板通信已实现周期控制意图、心跳和 10
 pio run -e cboard_lower -e cboard_upper
 ```
 
-当前 `default_envs = cboard_lower`，所以 `pio run` 和 `pio run -t upload` 默认处理下板。烧录前看日志第一行的 `Processing cboard_lower` 或 `Processing cboard_upper`，并确认调试器连接到相应实物。
+当前 `default_envs = cboard_lower`，所以 `pio run` 和 `pio run -t upload` 默认处理下板。上传前核对日志中的环境名，并确认电脑只连接目标板的 DAP。两只 DAP 同时连接且要更新联调固件时，可用按序列号选择探针的[双 DAP 快捷入口](Flashing_Methods/Dual_DAP/README.md)。
 
 ## STM32CubeIDE 选择方式
 

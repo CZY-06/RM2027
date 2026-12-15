@@ -1,2 +1,15 @@
 #!/bin/sh
-exec python3 -B "$(dirname "$0")/CanUpdate/auto.py" "$@"
+methods=$(dirname "$0")/Flashing_Methods
+case "$1" in
+    dual) shift ;;
+    single)
+        shift
+        if [ "$1" = manual ]; then
+            shift
+            exec python3 -B "$methods/Single_DAP/can_update.py" "$@"
+        fi
+        exec python3 -B "$methods/Single_DAP/auto.py" "$@" ;;
+    setup|select-lower) exec python3 -B "$methods/Single_DAP/auto.py" "$@" ;;
+    manual) shift; exec python3 -B "$methods/Single_DAP/can_update.py" "$@" ;;
+esac
+exec python3 -B "$methods/Dual_DAP/flash_pair.py" "$@"

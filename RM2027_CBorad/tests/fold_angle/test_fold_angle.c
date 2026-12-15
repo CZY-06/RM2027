@@ -15,12 +15,14 @@ static CAN_HandleTypeDef motor_bus = {.Instance = CAN2};
 static UART_HandleTypeDef serial;
 static uint32_t now_ms, specialFrames;
 static uint16_t pitchTargetRaw;
+static bool followPitch = true;
 
 uint32_t HAL_GetTick(void);
 void FoldAngle_TestSetAction(uint8_t value);
 void FoldAngle_TestSetReady(void);
 void FoldAngle_TestSetState(uint8_t state);
 void FoldAngle_TestSetMeasured(float position, float speed);
+void FoldAngle_TestSetPitchMeasured(float position);
 uint8_t FoldAngle_TestPhase(void);
 bool FoldAngle_TestTargetReached(void);
 uint8_t FoldAngle_TestFault(void);
@@ -109,6 +111,7 @@ static void Step(uint8_t action, float measured, float speed, bool link)
 {
     if (link) FoldAngle_TestSetAction(action);
     FoldAngle_TestSetState(1U);
+    if (followPitch && pitchTargetRaw) FoldAngle_TestSetPitchMeasured(pitchTargetRaw * 25.0f / 65535.0f - 12.5f);
     FoldAngle_TestSetMeasured(measured, speed);
     FoldAngle_Poll();
     now_ms += 10U;
@@ -168,21 +171,22 @@ int main(void)
 
     /* 运行中直接换目标，经过中点检查下巴指令插值及特种帧计数。 */
     uint32_t beforeSwitch = specialFrames;
-    float midpoint = (config.RaisedRad + config.FoldRad) * 0.5f;
-    for (unsigned i = 0U; i <= 10U; i++)
-    {
-        Step(1U, config.RaisedRad + (midpoint - config.RaisedRad) * i / 10.0f, 0.0f, true);
-        assert(FoldAngle_TestPhase() == PHASE_RUN && !FoldAngle_TestTargetReached());
-    }
-    for (unsigned i = 0U; i < 3U; i++) Step(1U, midpoint, 0.0f, true);
-    float pitchTarget = pitchTargetRaw * 25.0f / 65535.0f - 12.5f;
-    assert(fabsf(pitchTarget - (-3.756f - 2.671f) * 0.5f) < 0.002f);
-    Step(2U, midpoint, 0.0f, true);
+    Step(1U, config.RaisedRad, 0.0f, true);
+    for (unsigned i = 0U; i < 8U; i++) Step(1U, config.RaisedRad + 0.015f, 0.0f, true);
+    float beforeLead = pitchTargetRaw * 25.0f / 65535.0f - 12.5f;
+    assert(fabsf(beforeLead + 3.756f) < 0.003f);
+    Step(1U, config.RaisedRad + 0.065f, 0.0f, true);
+    for (unsigned i = 0U; i < 12U; ++i) Step(1U, config.RaisedRad + 0.08f, 0.0f, true);
+    float ramp = pitchTargetRaw * 25.0f / 65535.0f - 12.5f;
+    assert(ramp > beforeLead && ramp - beforeLead < 0.22f);
+    for (unsigned i = 0U; i < 100U; ++i) Step(1U, config.RaisedRad + 0.08f, 0.0f, true);
+    assert(fabsf(pitchTargetRaw * 25.0f / 65535.0f - 12.5f + 2.8033f) < 0.003f);
+    Step(2U, config.RaisedRad + 0.08f, 0.0f, true);
     assert(specialFrames == beforeSwitch && FoldAngle_TestPhase() == PHASE_RUN);
 
     /* 收缩到位后短碰：同样允许回位。 */
-    StopAndStart(1U, -0.958f);
-    HoldRecovery(1U, -0.958f, -0.08f);
+    StopAndStart(1U, config.FoldRad + 0.10f);
+    HoldRecovery(1U, config.FoldRad - 0.002f, -0.08f);
 
     /* 保持阶段短时速度峰值不应立即停机，持续超速仍停机。 */
     StopAndStart(2U, -2.040f);
@@ -202,10 +206,25 @@ int main(void)
     assert(FoldAngle_TestPhase() == PHASE_STOP);
 
     /* 无进展窗口当前按用户要求关闭：持续小偏差保持不应立即停机。 */
-    StopAndStart(1U, -0.958f);
-    ReachTarget(1U, -0.958f);
-    for (unsigned i = 0U; i < 6100U; ++i) Step(1U, -0.958f + 0.08f, 0.0f, true);
+    StopAndStart(1U, config.FoldRad + 0.10f);
+    ReachTarget(1U, config.FoldRad - 0.002f);
+    for (unsigned i = 0U; i < 6100U; ++i) Step(1U, config.FoldRad - 0.08f, 0.0f, true);
     assert(FoldAngle_TestPhase() == PHASE_RUN);
+
+    /* 从区间外折叠，放行后退回起点触发间隙丢失。 */
+    Step(1U, config.FoldRad + 0.10f, 0.0f, true);
+    assert(FoldAngle_TestPhase() == PHASE_FAULT && FoldAngle_TestFault() == 128U);
+    StopAndStart(1U, -1.50f);
+    for (unsigned i = 0; i < 1010U; ++i) Step(1U, -1.50f, 0.0f, true);
+    assert(FoldAngle_TestPhase() == PHASE_FAULT && FoldAngle_TestFault() == 128U);
+
+    /* 颈部已让位，但下巴在给定斜坡期间卡住，10 s 无进展后应失能。 */
+    followPitch = false;
+    FoldAngle_TestSetPitchMeasured(-2.0f);
+    StopAndStart(1U, -1.20f);
+    for (unsigned i = 0U; i < 1100U; ++i) Step(1U, -1.12f, 0.0f, true);
+    assert(FoldAngle_TestPhase() == PHASE_FAULT && FoldAngle_TestFault() == 128U);
+    followPitch = true;
 
     /* 故障锁存仍由真实故障覆盖，下面用行程反向触发。 */
 
@@ -233,6 +252,6 @@ int main(void)
     assert(FoldAngle_TestPhase() == PHASE_FAULT);
     assert((FoldAngle_TestFault() & 16U) != 0U);
 
-    puts("Fold angle hold recovery: target switching, pitch interpolation, hold recovery, overspeed, STOP and link loss passed.");
+    puts("Fold angle hold recovery: target switching, neck clearance and pitch rate limiting, hold recovery, overspeed, STOP and link loss passed.");
     return 0;
 }

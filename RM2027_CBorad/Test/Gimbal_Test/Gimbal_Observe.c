@@ -238,7 +238,7 @@ void Gimbal_TestPoll(void)
   return;
 #endif
   int length = snprintf(reportLine, sizeof(reportLine),
-      "%s online=%u state=%u raw=%u pmaxRead=%u pmax=%.3f angle_rad=%.3f travel_rad=%.3f range=[%.3f,%.3f] min_rad=%.3f max_rad=%.3f segment=%lu frames=%lu\r\n",
+      "%s online=%u state=%u raw=%u pmaxRead=%u pmax=%.3f angle_rad=%.4f travel_rad=%.3f range=[%.3f,%.3f] min_rad=%.3f max_rad=%.3f segment=%lu frames=%lu\r\n",
       name, (unsigned)snapshot.Online,
       (unsigned)snapshot.State,
       (unsigned)snapshot.PositionRaw,
@@ -251,7 +251,7 @@ void Gimbal_TestPoll(void)
       (unsigned long)snapshot.Segment, (unsigned long)snapshot.Frames);
   if (length > 0 && (size_t)length < sizeof(reportLine))
   {
-    (void)HAL_UART_Transmit(testUART, (uint8_t *)reportLine, (uint16_t)length, 10U);
+    (void)HAL_UART_Transmit(testUART, (uint8_t *)reportLine, (uint16_t)length, 30U);
   }
 }
 

@@ -32,7 +32,10 @@ HAL_StatusTypeDef LowerBoard_Init(CAN_HandleTypeDef *can)
   if (bus != NULL || can == NULL || ShootApp_Init(can) != HAL_OK)
 #else
   if (bus != NULL || can == NULL || ClassicApp_Init(can) != HAL_OK ||
-      GimbalApp_Init(can, &huart1) != HAL_OK || ShootApp_Init(can) != HAL_OK)
+#if !defined(RM2027_DISABLE_YAW)
+      GimbalApp_Init(can, &huart1) != HAL_OK ||
+#endif
+      ShootApp_Init(can) != HAL_OK)
 #endif
   {
     return HAL_ERROR;
@@ -70,7 +73,9 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *can)
 #endif
 #if !defined(RM2027_SHOOT_TEST)
     Classic_ParseFeedback(&header, data);
+#if !defined(RM2027_DISABLE_YAW)
     Gimbal_YawParseFeedback(can, &header, data);
+#endif
 #endif
   }
 }
@@ -102,7 +107,9 @@ void LowerBoard_Poll(void)
   TwoBoard_Poll(&lowerLink);
 #if !defined(RM2027_SHOOT_TEST)
   ClassicApp_Poll();
+#if !defined(RM2027_DISABLE_YAW)
   GimbalApp_Poll(!LowerMode_Allows(LOWER_YAW));
+#endif
 #endif
   ShootApp_Poll();
 #if defined(RM2027_SHOOT_TEST)

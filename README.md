@@ -4,7 +4,7 @@ RM2027 机器人嵌入式控制工程，当前使用两块 RoboMaster C 型开�
 
 仓库同时保留 DM-MC02 工程，供后续 STM32H723 平台适配。工程状态更新于 **2026 年 12 月 13 日**。
 
-**快速入口**　[单 DAP 自动升级双 C 板](RM2027_CBorad/CanUpdate/README.md) · [模块导航与接口速查](RM2027_CBorad/README.md) · [当前工程进度](RM2027_CBorad/当前工程进度情况.md) · [远程控制规则](RM2027_CBorad/Applacation/Remote_Control/远程控制接口速查表.md) · [云台限位读取](RM2027_CBorad/Test/Gimbal_Test/云台限位读取接口速查表.md) · [现场问题记录](RM2027_CBorad/工程问题记录.md)
+**快速入口**　[双 C 板烧录方式](RM2027_CBorad/Flashing_Methods/README.md) · [模块导航与接口速查](RM2027_CBorad/README.md) · [当前工程进度](RM2027_CBorad/当前工程进度情况.md) · [远程控制规则](RM2027_CBorad/Applacation/Remote_Control/远程控制接口速查表.md) · [云台限位读取](RM2027_CBorad/Test/Gimbal_Test/云台限位读取接口速查表.md) · [现场问题记录](RM2027_CBorad/工程问题记录.md)
 
 ## 当前进展
 
@@ -112,7 +112,7 @@ flowchart TD
 
 | 输入 | 预期行为 |
 | --- | --- |
-| A 上位 | 遥控模式，左杆控制底盘前后、横移；右杆横向控制 Yaw |
+| A 上位 | 遥控模式，左杆控制底盘前后、横移；B 中、下位右杆横向转底盘，B 上位小陀螺 |
 | A 下位 | 键盘鼠标模式，W/S/A/D 控制底盘平移，鼠标水平控制 Yaw |
 | 右杆上下 / 鼠标垂直 | 上板确认云台实际升起后，允许产生俯仰请求 |
 | B 上位 | 请求小陀螺和摩擦轮；摩擦轮须满足云台实际升起条件 |
@@ -127,18 +127,11 @@ flowchart TD
 
 ## 构建与烧录
 
-### 单 DAP 自动升级双 C 板
+### 双 DAP 与单 DAP 烧录
 
-已安装自动升级版时，断开执行机构动力，保持两板供电和 CAN1 连接。将同一只 Horco DAP 的 SWD 和串口接到下板，关闭占用串口的程序，然后从仓库根目录运行以下命令。
+在 `RM2027_CBorad` 目录沿用原 PlatformIO 命令。默认下板用 `platformio run --target upload`，上板用 `pio run -e cboard_upper -t upload`。每条上传命令只针对对应板。当前联调目标及按 USB 序列号分别下载的方法见[烧录方式](RM2027_CBorad/Flashing_Methods/README.md)。
 
-```sh
-cd RM2027_CBorad
-./flash
-```
-
-脚本构建键鼠联调版，先经下板转发更新上板，再经 SWD 更新下板。日常升级无需按复位键。`./flash check` 只构建和校验镜像。首次安装、双 DAP 选择和故障恢复见[升级指南](RM2027_CBorad/CanUpdate/README.md)。
-
-> **已安装引导程序的板卡请继续用 `./flash`。** 下方常规工程及测试工程的 `-t upload` 会覆盖引导程序。
+单 DAP 是可选入口 `./flash single`。已安装分区引导并希望保留它时请选单 DAP；普通裸机工程直接上传会写入 Flash 起始区。
 
 ### 常规上下板固件
 

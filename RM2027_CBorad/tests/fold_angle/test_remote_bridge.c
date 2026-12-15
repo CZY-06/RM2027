@@ -48,8 +48,22 @@ int main(void)
   assert(Poll(&input, 10U)->RaiseRequested && lastAction == 2U);
   input.SD = input.SC = ET08_SWITCH_UNKNOWN;
   const Lower_ControlTypeDef *control = Poll(&input, 250U);
-  assert(control->Ready && lastAction == 2U && control->Forward == 0.5f && control->Yaw == -0.25f);
+  assert(control->Ready && lastAction == 2U && control->Forward == 0.5f && control->Turn == -0.25f && control->Yaw == 0.0f);
   assert(control->FeedCount == 0U);
+  test_usart1.SR = USART_SR_RXNE;
+  test_usart1.DR = 'G';
+  Poll(&input, 5U);
+  test_usart1.SR = 0U;
+  assert(LowerMode_Get() == LOWER_ALL && control->Ready);
+  input.SB = 0U;
+  Poll(&input, 10U);
+  assert(control->Spin && control->Turn == 1.0f);
+#if defined(RM2027_DISABLE_YAW)
+  assert(control->Yaw == 0.0f);
+#else
+  assert(control->Yaw == input.Turn);
+#endif
+  input.SB = 2U;
   input.SD = 2U;
   assert(!Poll(&input, 10U)->RaiseRequested && lastAction == 1U);
   Lower_ControlTypeDef pending = *control;

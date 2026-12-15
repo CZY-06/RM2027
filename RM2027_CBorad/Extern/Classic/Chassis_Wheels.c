@@ -10,14 +10,22 @@
 #include "Remote_Control_test.h"
 #include "Chassis_SpeedControl.h"
 #include "Common/CAN_Tx.h"
+#if defined(RM2027_CHASSIS_HEADING)
+#include "IMU/Imu_Heading.h"
+#include "Classic/Chassis_Heading.h"
+#include "spi.h"
+#endif
 #include <math.h>
 #include <string.h>
 
 #define CONTROL_MS      10U               /*!< 底盘轮速控制的最短更新间隔（ms）。 */
 #define MAX_AGE_MS      50U               /*!< 轮速反馈及控制更新间隔的有效时限（ms）。 */
 #define RUN_MS         500U     /* 单轮诊断持续时间，四轮驾驶按持续输入运行。 */
-#define TARGET_MPS       1.00f  /* 键盘平移速度及遥控器满杆平移速度，m/s。 */
-#define TARGET_YAW_RADPS 3.00f  /* 键盘旋转速度及遥控器满杆旋转速度，rad/s。 */
+/* 底盘速度给定：平移 1.00→1.20 m/s，手动转向 3.00→4.00 rad/s；小陀螺保持 3.00 rad/s。 */
+#define TARGET_MPS       1.20f  /* 键盘平移速度及遥控器满杆平移速度，m/s。 */
+#define TARGET_MANUAL_YAW_RADPS 4.00f /* 键盘/遥控手动满杆旋转速度，rad/s。 */
+#define TARGET_SPIN_RADPS 3.00f /* B 上位小陀螺固定自转给定，rad/s。 */
+#define CLASSIC_MAX_TARGET_RPM 6500.0f /* 四轮目标转子转速软件上限，超出时统一等比缩放。 */
 #define SINGLE_WHEEL_CURRENT 900.0f  /* 保留的单轮诊断给定，正式驾驶使用独立速度 PI。 */
 
 #define VOFA_CHANNEL_COUNT 14U            /*!< VOFA 波形输出每组采样包含的通道数。 */
@@ -38,6 +46,12 @@ static uint32_t startTick;
 static TestCAN_TxTypeDef wheelTx;
 static uint8_t txTracked;
 static uint8_t stopPending;
+#if defined(RM2027_CHASSIS_HEADING)
+static Imu_Heading_Handle imuHeading;
+static Chassis_Heading_Handle headingControl;
+static uint8_t imuInitialized;
+static uint8_t headingInitialized;
+#endif
 
 /* ID 顺序：右前、左前、左后、右后。正转对应逆时针切向为 +1。 */
 static const int8_t wheelDirection[4] = {1, 1, 1, 1};
@@ -57,9 +71,44 @@ static ChassisVelocity_TypeDef RemoteVelocity(const Lower_ControlTypeDef *contro
     forward /= norm;
     left /= norm;
   }
-  return (ChassisVelocity_TypeDef){forward * TARGET_MPS, left * TARGET_MPS,
-                                  control->Turn * TARGET_YAW_RADPS};
+  float yawRadps = control->Spin ? TARGET_SPIN_RADPS : control->Turn * TARGET_MANUAL_YAW_RADPS;
+  return (ChassisVelocity_TypeDef){forward * TARGET_MPS, left * TARGET_MPS, yawRadps};
 }
+
+#if defined(RM2027_CHASSIS_HEADING)
+static void UpdateHeadingStatus(const Chassis_Heading_Handle *heading,
+                                const Imu_Heading_Status *status, bool healthy)
+{
+  classic_status.ImuReady = healthy ? 1U : 0U;
+  classic_status.ImuCalibrated = status->Calibrated ? 1U : 0U;
+  classic_status.ImuFallback = heading->Branch == CHASSIS_HEADING_FALLBACK ? 1U : 0U;
+  classic_status.HeadingBranch = (uint8_t)heading->Branch;
+  classic_status.ImuAccelId = status->AccelId;
+  classic_status.ImuGyroId = status->GyroId;
+  classic_status.ImuDeviceErrorMask = status->ErrorMask;
+  classic_status.ImuSamples = status->Samples;
+  classic_status.ImuSampleErrors = status->SampleErrors;
+  classic_status.ImuGaps = status->Gaps;
+  classic_status.ImuCalibrationRestarts = status->CalibrationRestarts;
+  classic_status.ImuIntervalUs = status->IntervalUs;
+  classic_status.ImuJitterUs = status->JitterUs;
+  classic_status.ImuRateHz = status->RateHz;
+  classic_status.HeadingRecaptures = heading->Recaptures;
+  classic_status.HeadingFaults = heading->Faults;
+  classic_status.ImuHeadingRad = status->HeadingRad;
+  classic_status.TargetHeadingRad = heading->TargetHeadingRad;
+  classic_status.YawRateRadps = heading->MeasuredRateRadps;
+  classic_status.TargetYawRateRadps = heading->TargetRateRadps;
+  classic_status.CommandYawRateRadps = heading->CommandRateRadps;
+  for (unsigned axis = 0U; axis < 3U; ++axis)
+  {
+    classic_status.ImuGyroRadps[axis] = status->GyroRadps[axis];
+    classic_status.ImuGyroRawRadps[axis] = status->GyroRawRadps[axis];
+    classic_status.ImuGyroBiasRadps[axis] = status->GyroBiasRadps[axis];
+    classic_status.ImuAccelMps2[axis] = status->AccelMps2[axis];
+  }
+}
+#endif
 
 /**
   * @brief  建立 ID 1 至 4 的底盘实例并监听标准数据帧 0x201 至 0x204。
@@ -100,6 +149,12 @@ HAL_StatusTypeDef Classic_TestInit(CAN_HandleTypeDef *can)
   {
     return HAL_ERROR;
   }
+#if defined(RM2027_CHASSIS_HEADING)
+  imuInitialized = Imu_Heading_Init(&imuHeading, &hspi1) ? 1U : 0U;
+  Chassis_Heading_Config headingConfig;
+  Chassis_Heading_StructInit(&headingConfig);
+  headingInitialized = Chassis_Heading_Init(&headingControl, &headingConfig) ? 1U : 0U;
+#endif
   testCAN = can;
   return HAL_OK;
 }
@@ -163,6 +218,13 @@ static HAL_StatusTypeDef SendGroup(const int16_t current[4])
 void Classic_TestPoll(void)
 {
   if (testCAN == NULL) return;
+#if defined(RM2027_CHASSIS_HEADING)
+  /* 在主循环每次进入时采样，保证 1 kHz IMU 读取不受 10 ms 控制周期限制。 */
+  if (imuInitialized)
+  {
+    Imu_Heading_Poll(&imuHeading);
+  }
+#endif
   ObserveTxResults();
   const Lower_ControlTypeDef *control = LowerControl_Read();
   if (!LowerMode_Allows(LOWER_CHASSIS) && wheelTx.Pending && !stopPending) TestCAN_Abort(&wheelTx);
@@ -284,7 +346,7 @@ void Classic_TestPoll(void)
     else if (control->Source == CONTROL_RADIO && rcOnline && previous != CLASSIC_KEYBOARD && previous != CLASSIC_SINGLE_WHEEL)
     {
       ChassisVelocity_TypeDef remote = RemoteVelocity(control);
-      if (rc.Forward == 0.0f && rc.Left == 0.0f && rc.Turn == 0.0f)
+      if (rc.Forward == 0.0f && rc.Left == 0.0f)
       {
         classic_status.RemoteArmed = 1U;
       }
@@ -300,10 +362,44 @@ void Classic_TestPoll(void)
   {
     classic_status.Stopping = 1U;
   }
+  float intentYaw = velocity.YawRadps;
+#if defined(RM2027_CHASSIS_HEADING)
+  if (source != previous && headingInitialized)
+  {
+    Chassis_Heading_Reset(&headingControl);
+  }
+  if (headingInitialized)
+  {
+    bool imuHealthy = imuInitialized != 0U && Imu_Heading_IsHealthy(&imuHeading);
+#if defined(RM2027_CHASSIS_HEADING_DIAG_ONLY)
+    /* 只记录 IMU 与诊断，保持原有开环遥控底盘控制，不进入航向闭环。 */
+    bool headingActive = false;
+#else
+    bool headingActive = !halt && !classic_status.Stopping &&
+        (source == CLASSIC_REMOTE || source == CLASSIC_KEYBOARD);
+#endif
+    if (headingActive)
+    {
+      velocity.YawRadps = Chassis_Heading_Update(&headingControl, true, control->Spin,
+          control->Turn, intentYaw, imuHealthy, imuHeading.Status.HeadingRad,
+          imuHeading.Status.YawRateRadps, elapsed * 0.001f);
+    }
+    else
+    {
+      (void)Chassis_Heading_Update(&headingControl, false, false, 0.0f, 0.0f,
+          imuHealthy, imuHeading.Status.HeadingRad, imuHeading.Status.YawRateRadps,
+          elapsed * 0.001f);
+    }
+    UpdateHeadingStatus(&headingControl, &imuHeading.Status, imuHealthy);
+  }
+#endif
+  classic_status.IntentYawRadps = intentYaw;
   classic_status.Source = source;
   classic_status.ForwardMps = velocity.ForwardMps;
   classic_status.LeftMps = velocity.LeftMps;
   classic_status.YawRadps = velocity.YawRadps;
+  classic_status.TargetScale = 1.0f;
+  classic_status.TargetSaturated = 0U;
 
   for (uint8_t i = 0U; i < 4U; i++)
   {
@@ -358,17 +454,44 @@ void Classic_TestPoll(void)
       }
       return;
     }
+    float targetRPM[4] = {0};
+    if (group)
+    {
+      float peakRPM = 0.0f;
+      for (uint8_t i = 0U; i < 4U; i++)
+      {
+        /* 轮缘速度经减速比换算为转子 rpm。 */
+        float mps = wheelDirection[i] * speeds.Radps[i] * CLASSIC_WHEEL_RADIUS_M;
+        targetRPM[i] = mps / metresPerRotorRPM;
+        float magnitude = fabsf(targetRPM[i]);
+        if (magnitude > peakRPM)
+        {
+          peakRPM = magnitude;
+        }
+      }
+      if (peakRPM > CLASSIC_MAX_TARGET_RPM)
+      {
+        float scale = CLASSIC_MAX_TARGET_RPM / peakRPM;
+        classic_status.TargetScale = scale;
+        classic_status.TargetSaturated = 1U;
+        for (uint8_t i = 0U; i < 4U; i++)
+        {
+          targetRPM[i] *= scale;
+        }
+      }
+      for (uint8_t i = 0U; i < 4U; i++)
+      {
+        classic_status.TargetRPM[i] = targetRPM[i];
+      }
+    }
     for (uint8_t i = 0U; i < 4U; i++)
     {
       if (!group && classic_status.ActiveID != i + 1U) continue;
       float given;
       if (group)
       {
-        /* 轮缘速度经减速比换算为转子 rpm，每个轮子使用独立 PI 状态。 */
-        float mps = wheelDirection[i] * speeds.Radps[i] * CLASSIC_WHEEL_RADIUS_M;
-        float targetRPM = mps / metresPerRotorRPM;
-        classic_status.TargetRPM[i] = targetRPM;
-        given = Chassis_SpeedControl_Update(&speedControllers[i], targetRPM, rpm[i], elapsed * 0.001f);
+        /* 每个轮子使用独立 PI 状态。 */
+        given = Chassis_SpeedControl_Update(&speedControllers[i], targetRPM[i], rpm[i], elapsed * 0.001f);
       }
       else
       {
@@ -376,6 +499,10 @@ void Classic_TestPoll(void)
         given = SINGLE_WHEEL_CURRENT;
       }
       float limit = speedControllers[i].Init.CurrentLimit;
+      if (given >= limit || given <= -limit)
+      {
+        classic_status.CurrentLimitHits[i]++;
+      }
       if (given > limit) given = limit;
       if (given < -limit) given = -limit;
       current[i] = (int16_t)given;

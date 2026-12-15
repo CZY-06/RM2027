@@ -15,7 +15,7 @@
 void ClassicDiagnostics_Poll(void)
 {
   static uint32_t previous;
-  static char line[1536];
+  static char line[2048];
   static unsigned length, pos;
   if (pos < length)
   {
@@ -37,7 +37,8 @@ void ClassicDiagnostics_Poll(void)
       "key=%u rxKey=%u keyWait=%u stop=%u keyRx=%lu keyErr=%lu "
       "age_ms=%lu disarm=%lu why=0x%02X queued=%lu txFail=%lu "
       "txOK=%lu arbLost=%lu busErr=%lu targetRPM=[%d,%d,%d,%d] "
-      "cmd=[%d,%d,%d,%d] rpm=[%d,%d,%d,%d] iFb=[%d,%d,%d,%d]\r\n",
+      "cmd=[%d,%d,%d,%d] rpm=[%d,%d,%d,%d] iFb=[%d,%d,%d,%d] "
+      "iLim=[%lu,%lu,%lu,%lu]\r\n",
       rc.Protocol == RC_ET08 ? "ET08" : "DT7", (unsigned)online,
       (unsigned long)rc.GoodFrames, (unsigned long)rc.BadFrames,
       (unsigned long)rc.UartErrors, (unsigned long)rc.LostFrames,
@@ -59,7 +60,11 @@ void ClassicDiagnostics_Poll(void)
       classic_status.Feedback[0].RotorRPM, classic_status.Feedback[1].RotorRPM,
       classic_status.Feedback[2].RotorRPM, classic_status.Feedback[3].RotorRPM,
       classic_status.Feedback[0].CurrentRaw, classic_status.Feedback[1].CurrentRaw,
-      classic_status.Feedback[2].CurrentRaw, classic_status.Feedback[3].CurrentRaw);
+      classic_status.Feedback[2].CurrentRaw, classic_status.Feedback[3].CurrentRaw,
+      (unsigned long)classic_status.CurrentLimitHits[0],
+      (unsigned long)classic_status.CurrentLimitHits[1],
+      (unsigned long)classic_status.CurrentLimitHits[2],
+      (unsigned long)classic_status.CurrentLimitHits[3]);
   /* 保留单轮测试结果，避免 500 ms 动作结束后只看到零给定。 */
   if (count > 0 && (unsigned)count < sizeof(line) && classic_status.SingleTest.Count != 0U)
   {
@@ -89,7 +94,41 @@ void ClassicDiagnostics_Poll(void)
                      LowerControl_Read()->FeedCount, LowerControl_Read()->FeedSequence);
     if (n < 0 || (size_t)n >= sizeof(line) - (size_t)count) return;
     count += n;
+#if defined(RM2027_CHASSIS_HEADING)
+    n = snprintf(line + count, sizeof(line) - (size_t)count,
+        "HEAD branch=%u imuReady=%u cal=%u fallback=%u accId=0x%02X gyroId=0x%02X devErr=0x%lX "
+        "rateHz=%lu dt_us=%lu jitter_us=%lu samples=%lu err=%lu gaps=%lu calRestart=%lu "
+        "bias=[%.4f,%.4f,%.4f] gyro=[%.4f,%.4f,%.4f] accel=[%.2f,%.2f,%.2f] "
+        "yawRate=%.4f targetRate=%.4f cmdRate=%.4f intentRate=%.4f "
+        "heading=%.4f targetHeading=%.4f recapture=%lu fault=%lu scale=%.3f sat=%u\r\n",
+        (unsigned)classic_status.HeadingBranch, (unsigned)classic_status.ImuReady,
+        (unsigned)classic_status.ImuCalibrated, (unsigned)classic_status.ImuFallback,
+        (unsigned)classic_status.ImuAccelId, (unsigned)classic_status.ImuGyroId,
+        (unsigned long)classic_status.ImuDeviceErrorMask,
+        (unsigned long)classic_status.ImuRateHz, (unsigned long)classic_status.ImuIntervalUs,
+        (unsigned long)classic_status.ImuJitterUs, (unsigned long)classic_status.ImuSamples,
+        (unsigned long)classic_status.ImuSampleErrors, (unsigned long)classic_status.ImuGaps,
+        (unsigned long)classic_status.ImuCalibrationRestarts,
+        (double)classic_status.ImuGyroBiasRadps[0], (double)classic_status.ImuGyroBiasRadps[1],
+        (double)classic_status.ImuGyroBiasRadps[2],
+        (double)classic_status.ImuGyroRadps[0], (double)classic_status.ImuGyroRadps[1],
+        (double)classic_status.ImuGyroRadps[2],
+        (double)classic_status.ImuAccelMps2[0], (double)classic_status.ImuAccelMps2[1],
+        (double)classic_status.ImuAccelMps2[2],
+        (double)classic_status.YawRateRadps, (double)classic_status.TargetYawRateRadps,
+        (double)classic_status.CommandYawRateRadps, (double)classic_status.IntentYawRadps,
+        (double)classic_status.ImuHeadingRad, (double)classic_status.TargetHeadingRad,
+        (unsigned long)classic_status.HeadingRecaptures,
+        (unsigned long)classic_status.HeadingFaults, (double)classic_status.TargetScale,
+        (unsigned)classic_status.TargetSaturated);
+    if (n < 0 || (size_t)n >= sizeof(line) - (size_t)count) return;
+    count += n;
+#endif
+#if defined(RM2027_DISABLE_YAW)
+    n = snprintf(line + count, sizeof(line) - (size_t)count, "YAW disabled=1\r\n");
+#else
     n = Gimbal_YawFormat(line + count, sizeof(line) - (size_t)count);
+#endif
     if (n < 0 || (size_t)n >= sizeof(line) - (size_t)count) return;
     count += n;
   }

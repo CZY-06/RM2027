@@ -18,9 +18,11 @@ gcc -std=c11 -Wall -Wextra -Werror -pedantic -g \
     -lm -o "$out/test_fold_angle"
 ASAN_OPTIONS=detect_leaks=0 "$out/test_fold_angle"
 
-gcc -std=c11 -Wall -Wextra -Werror -pedantic -g \
+for yaw_flags in "" "-DRM2027_DISABLE_YAW=1"; do
+gcc $yaw_flags -std=c11 -Wall -Wextra -Werror -pedantic -g \
     -I"$root/tests/fold_angle/stubs" -I"$root/Applacation" -I"$root/RC_Control_Computation" \
     -I"$root/Test/Gimbal_Test" "$root/tests/fold_angle/test_remote_bridge.c" \
     "$root/Applacation/Remote_Control/OperatingMode.c" "$root/Test/Gimbal_Test/Gimbal_RC_Bridge.c" \
     -o "$out/test_remote_bridge"
 "$out/test_remote_bridge"
+done
