@@ -1,5 +1,5 @@
-#include "IMU/BMI088.h"
-#include "IMU/Imu_Heading.h"
+#include "BMI088.h"
+#include "Imu_Heading.h"
 #include "Classic/Chassis_Heading.h"
 
 #include <assert.h>
@@ -209,6 +209,66 @@ static void TestImu(void)
     puts("IMU heading: calibration, bias, scale, 1 kHz integration, timeout and gaps PASS");
 }
 
+/* 同一输入流供两个模块使用，轴向、零偏、积分与复位互不串扰。 */
+static void TestIndependentIMU(void)
+{
+    IMU_InitTypeDef config;
+    IMU_StructInit(&config);
+    config.CalibrationSamples = 2U;
+    IMU_HandleTypeDef chassis, pitch;
+    assert(IMU_Init(&chassis, &config));
+    config.Axis = 1U;
+    config.Sign = -1;
+    config.CalibrationSamples = 3U;
+    assert(IMU_Init(&pitch, &config));
+    const float stationary[3] = {0.25f, 0.5f, 1.0f};
+    const float rotating[3] = {0.25f, 2.5f, 4.0f};
+    for (uint64_t t = 0; t <= 2000U; t += 1000U)
+    {
+        assert(IMU_Update(&chassis, stationary, t));
+        assert(IMU_Update(&pitch, stationary, t));
+        if (t == 1000U) assert(chassis.Calibrated && !pitch.Calibrated);
+    }
+    assert(IMU_Update(&chassis, rotating, 3000U) && IMU_Update(&pitch, rotating, 3000U));
+    assert(chassis.RateRadps == 3.0f && pitch.RateRadps == -2.0f);
+    assert(fabsf(chassis.AngleRad - 0.003f) < 1e-6f && fabsf(pitch.AngleRad + 0.002f) < 1e-6f);
+    assert(!IMU_Update(&pitch, rotating, 3000U));
+    config.Axis = 3U;
+    assert(!IMU_Init(&pitch, &config) && pitch.Init.Axis == 1U);
+    IMU_Reset(&chassis);
+    assert(!chassis.Calibrated && pitch.Calibrated);
+    IMU_InvalidateSample(&pitch);
+    float before = pitch.AngleRad;
+    assert(IMU_Update(&pitch, rotating, 4000U) && pitch.AngleRad == before);
+    assert(IMU_Update(&pitch, rotating, 100000U) && pitch.AngleRad == before);
+    puts("Independent module instances: axis/sign, calibration, timestamp, invalidation and reset PASS");
+}
+
+static void TestIndependentPoll(void)
+{
+    Imu_Heading_InitTypeDef cfg;
+    Imu_Heading_StructInit(&cfg);
+    cfg.Spi = &test_spi;
+    cfg.Estimate.CalibrationSamples = 2U;
+    Imu_Heading_Handle first, second;
+    assert(Imu_Heading_InitConfigured(&first, &cfg));
+    hostUs += 1000U;
+    Imu_Heading_Poll(&first);
+    cfg.SamplePeriodUs = 2000U;
+    cfg.Estimate.Axis = 0U;
+    cfg.Estimate.Sign = -1;
+    assert(Imu_Heading_InitConfigured(&second, &cfg));
+    for (unsigned i = 0; i < 3U; i++)
+    {
+        hostUs += 1000U;
+        Imu_Heading_Poll(&first);
+        Imu_Heading_Poll(&second);
+    }
+    assert(first.Status.Samples == 4U && second.Status.Samples == 2U);
+    assert(first.Status.Calibrated && second.Status.Calibrated);
+    puts("BMI088 adapter: per-instance calibration and polling cadence PASS");
+}
+
 static void TestHeadingController(void)
 {
     Chassis_Heading_Handle heading;
@@ -298,6 +358,8 @@ int main(void)
 {
     TestDriver();
     TestImu();
+    TestIndependentIMU();
+    TestIndependentPoll();
     TestHeadingController();
     return 0;
 }

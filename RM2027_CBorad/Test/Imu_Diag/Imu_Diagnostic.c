@@ -3,7 +3,7 @@
   * @brief   只读采样 BMI088，通过 UART1 输出识别、采样率、抖动、零偏和航向。
   */
 #include "Imu_Diagnostic.h"
-#include "IMU/Imu_Heading.h"
+#include "Imu_Heading.h"
 #include "spi.h"
 #include <stdio.h>
 #include <string.h>
@@ -20,7 +20,10 @@ static uint32_t lastReportTick;
 
 void ImuDiagnostic_Init(void)
 {
-  initialized = Imu_Heading_Init(&imu, &hspi1);
+  Imu_Heading_InitTypeDef imuConfig;
+  Imu_Heading_StructInit(&imuConfig);
+  imuConfig.Spi = &hspi1;
+  initialized = Imu_Heading_InitConfigured(&imu, &imuConfig);
   reportLength = 0U;
   reportPosition = 0U;
   lastReportTick = HAL_GetTick();

@@ -5,7 +5,8 @@
 #ifndef RM2027_IMU_HEADING_H
 #define RM2027_IMU_HEADING_H             /*!< 防止重复包含 Imu_Heading.h。 */
 
-#include "IMU/BMI088.h"
+#include "BMI088.h"
+#include "IMU.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -19,9 +20,6 @@
 
 #define IMU_SAMPLE_PERIOD_US 1000U      /*!< 目标采样间隔，1 kHz。 */
 #define IMU_FRESH_TIMEOUT_MS 20U        /*!< 无有效样本超过此值判定 IMU 超时，ms。 */
-#define IMU_MAX_INTEGRATE_US 20000U     /*!< 单个间隔超过此值时不积分，避免长停顿后错误累加。 */
-#define IMU_CALIBRATION_SAMPLES 512U    /*!< 静止零偏标定窗口样本数。 */
-#define IMU_CALIBRATION_SPREAD_RADPS 0.10f /*!< 标定窗口内允许的三轴峰峰值，rad/s。 */
 
 typedef enum
 {
@@ -63,9 +61,26 @@ typedef struct
 
 typedef struct
 {
+  IMU_InitTypeDef Estimate;               /*!< 模块的轴、方向和估计器参数。 */
+  SPI_HandleTypeDef *Spi;
+  GPIO_TypeDef *AccelCsPort, *GyroCsPort;
+  uint16_t AccelCsPin, GyroCsPin;
+  uint32_t SamplePeriodUs, FreshTimeoutMs;
+  uint32_t AccelDivider;                  /*!< 每多少个有效陀螺样本读取一次加速度。 */
+} Imu_Heading_InitTypeDef;
+
+typedef struct
+{
   Imu_Heading_Status Status;
+  Imu_Heading_InitTypeDef Init;
+  IMU_HandleTypeDef Estimate;
+  uint64_t LastAttemptUs, RateWindowStartUs, StatWindowStartUs;
+  uint32_t RateWindowCount, AccelCount;
+  bool Attempted, StatWindowStarted;
 } Imu_Heading_Handle;
 
+void Imu_Heading_StructInit(Imu_Heading_InitTypeDef *init);
+bool Imu_Heading_InitConfigured(Imu_Heading_Handle *handle, const Imu_Heading_InitTypeDef *init);
 bool Imu_Heading_Init(Imu_Heading_Handle *handle, SPI_HandleTypeDef *spi);
 void Imu_Heading_Poll(Imu_Heading_Handle *handle);
 bool Imu_Heading_IsHealthy(Imu_Heading_Handle *handle);

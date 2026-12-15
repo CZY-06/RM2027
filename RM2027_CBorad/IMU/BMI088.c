@@ -2,7 +2,7 @@
   * @file    BMI088.c
   * @brief   BMI088 SPI 寄存器读写。加速度计读操作含一个哑字节，陀螺仪不含。
   */
-#include "IMU/BMI088.h"
+#include "BMI088.h"
 #include <stddef.h>
 
 #define BMI088_SPI_TIMEOUT_MS 2U          /*!< 单帧 SPI 传输超时，ms。 */

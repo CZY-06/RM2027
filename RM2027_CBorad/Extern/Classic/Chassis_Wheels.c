@@ -11,7 +11,7 @@
 #include "Chassis_SpeedControl.h"
 #include "Common/CAN_Tx.h"
 #if defined(RM2027_CHASSIS_HEADING)
-#include "IMU/Imu_Heading.h"
+#include "Imu_Heading.h"
 #include "Classic/Chassis_Heading.h"
 #include "spi.h"
 #endif
@@ -150,7 +150,10 @@ HAL_StatusTypeDef Classic_TestInit(CAN_HandleTypeDef *can)
     return HAL_ERROR;
   }
 #if defined(RM2027_CHASSIS_HEADING)
-  imuInitialized = Imu_Heading_Init(&imuHeading, &hspi1) ? 1U : 0U;
+  Imu_Heading_InitTypeDef imuConfig;
+  Imu_Heading_StructInit(&imuConfig);
+  imuConfig.Spi = &hspi1;
+  imuInitialized = Imu_Heading_InitConfigured(&imuHeading, &imuConfig) ? 1U : 0U;
   Chassis_Heading_Config headingConfig;
   Chassis_Heading_StructInit(&headingConfig);
   headingInitialized = Chassis_Heading_Init(&headingControl, &headingConfig) ? 1U : 0U;

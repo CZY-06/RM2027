@@ -10,10 +10,11 @@ gcc -std=c11 -Wall -Wextra -Werror -pedantic -g \
     -fsanitize=address,undefined,float-cast-overflow -fno-omit-frame-pointer \
     -DRM2027_HOST_TEST=1 \
     -I"$heading_test_dir/stubs" -I"$heading_project_dir/Core/Inc" \
-    -I"$heading_project_dir/Extern" -I"$heading_project_dir/PID" \
+    -I"$heading_project_dir/IMU" -I"$heading_project_dir/Extern" -I"$heading_project_dir/PID" \
     "$heading_test_dir/test_heading.c" \
-    "$heading_project_dir/Extern/IMU/BMI088.c" \
-    "$heading_project_dir/Extern/IMU/Imu_Heading.c" \
+    "$heading_project_dir/IMU/IMU.c" \
+    "$heading_project_dir/IMU/BMI088.c" \
+    "$heading_project_dir/IMU/Imu_Heading.c" \
     "$heading_project_dir/Extern/Classic/Chassis_Heading.c" \
     "$heading_project_dir/PID/PID.c" \
     -lm -o "$heading_output_dir/test_heading"

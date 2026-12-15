@@ -44,7 +44,7 @@
 | DM-J4340-2EC | 提供同类四模式接口。MIT 给定按该驱动器实际的 PMAX、VMAX、TMAX 编码。 | [J4340 接口速查表](Motor_Drivers/DM_J4340_2EC接口速查表.md) |
 | ZDT X42S V2 | 按电机使用的 X 或 Emm 固件分别封装地址、使能、停止、速度、位置和同步命令。 | [X 固件接口速查表](Motor_Drivers/X-ZDT_x42S_V2接口速查表.md) · [Emm 固件接口速查表](Motor_Drivers/Emm-ZDT_x42S_V2接口速查表.md) |
 
-[底盘航向接口](Extern/Classic/底盘航向接口速查表.md) · [BMI088 诊断与航向调试](Extern/IMU/IMU航向使用说明.md)。
+[通用 IMU 库](IMU/README.md) · [底盘航向接口](Extern/Classic/底盘航向接口速查表.md) · [BMI088 诊断与航向调试](IMU/IMU航向使用说明.md)。
 
 ## 调试与验证记录
 
