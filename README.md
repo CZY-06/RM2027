@@ -1,8 +1,8 @@
-# RM2027
+# RM2027_Foot_Soldier
 
-RM2027 机器人嵌入式控制工程，当前使用两块 RoboMaster C 型开发板。下板负责四轮全向底盘、Yaw 轴和乒乓球运输拨盘，上板负责颈部折叠、下巴俯仰及两台摩擦轮，当前联调运行颈部与下巴。两板通过 CAN1 通信，各板的电机连接本板 CAN2。
+RoboMaster 2027 步兵机器人嵌入式工程。两块 STM32F407 C 型开发板通过 CAN1 通信，各自通过 CAN2 控制本板电机。下板运行四轮全向底盘速度与航向闭环，上板负责折叠云台的颈部让位和下巴跟随。工程提供独立实例的 PID、IMU 模块，以及遥控、键鼠和串口诊断入口。
 
-仓库同时保留 DM-MC02 工程，供后续 STM32H723 平台适配。工程状态更新于 **2026 年 12 月 15 日**。
+当前联调以双 C 板为主，仓库另含 DM-MC02（STM32H723）适配工程。实车待测项见[当前工程进度](RM2027_CBorad/当前工程进度情况.md)。
 
 **快速入口**　[双 C 板烧录方式](RM2027_CBorad/Flashing_Methods/README.md) · [模块导航与接口速查](RM2027_CBorad/README.md) · [当前工程进度](RM2027_CBorad/当前工程进度情况.md) · [远程控制规则](RM2027_CBorad/Applacation/Remote_Control/远程控制接口速查表.md) · [云台限位读取](RM2027_CBorad/Test/Gimbal_Test/云台限位读取接口速查表.md) · [现场问题记录](RM2027_CBorad/工程问题记录.md)
 
@@ -15,7 +15,7 @@ C 板工程已接入通用 IMU 库、下板航向闭环和上板颈部让位／�
 ## 仓库结构
 
 ```text
-RM2027/
+RM2027_Foot_Soldier/
 ├── README.md
 ├── RM2027_CBorad/                  C 型开发板工程
 │   ├── Core/                      外设初始化、启动和板卡入口
