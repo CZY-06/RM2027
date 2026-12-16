@@ -4,7 +4,7 @@
 
 ## 文件与当前状态
 
-本目录位于 `/home/czy/D:/RM2027/RM2027_CBorad/PID`，提供标准 C 的位置式 PID。每个被控对象建立独立的 `PID_HandleTypeDef`，分别保存配置、积分、滤波和误差历史。
+本目录位于 `/home/czy/D:/RM2027_Foot_Soldier/RM2027_CBorad/PID`，提供标准 C 的位置式 PID。每个被控对象建立独立的 `PID_HandleTypeDef`，分别保存配置、积分、滤波和误差历史。
 
 VOFA+ 的 14 通道 JustFloat 波形发送已接入 C 板主循环，默认观察右前轮 ID1。连接方法、通道表和调参步骤见 [VOFA+ 波形观察与 PID 调参指南](VOFA+波形观察与PID调参指南.md)。
 
