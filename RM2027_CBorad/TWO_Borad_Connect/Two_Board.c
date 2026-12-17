@@ -3,14 +3,13 @@
   * @brief   CAN1 标准帧通信，FIFO1 轮询收包并定时发送。
   */
 #include "Two_Board.h"
-#include <string.h>
 
-#define TWO_BOARD_CONTROL_ID 0x100U       /*!< 下板向上板发送控制帧使用的 CAN1 标准 ID。 */
 #define TWO_BOARD_STATUS_ID  0x101U       /*!< 上板向下板发送状态帧使用的 CAN1 标准 ID。 */
 #define TWO_BOARD_FOLD_STATUS_ID 0x113U   /*!< 上板颈部位置与状态，只读标准帧。 */
 #define TWO_BOARD_FOLD_DIAG_ID 0x114U     /*!< 上板颈部首次故障和 CAN2 诊断，只读标准帧。 */
 #define TWO_BOARD_FOLD_STATUS_MS 200U     /*!< 50 ms 周期状态帧的有效时限，ms。 */
 #define TWO_BOARD_FOLD_DIAG_MS 600U       /*!< 200 ms 周期诊断帧的有效时限，ms。 */
+#define TWO_BOARD_FRICTION_AGE_MS 300U   /*!< 摩擦轮遥测有效时限，ms。 */
 #define TWO_BOARD_VERSION    2U           /*!< 板间协议版本号，接收端按首字节校验版本。 */
 
 /** @brief 填写 CAN1 双板通信的默认参数。 */
@@ -49,6 +48,7 @@ HAL_StatusTypeDef TwoBoard_Init(TwoBoard_HandleTypeDef *handle,
   filter.FilterMaskIdHigh = filter.FilterMaskIdLow = rxID << 5;
   if (config->Role == TWO_BOARD_LOWER)
   {
+    filter.FilterIdLow = TWO_BOARD_FRICTION_TELEMETRY_ID << 5;
     filter.FilterMaskIdHigh = TWO_BOARD_FOLD_STATUS_ID << 5;
     filter.FilterMaskIdLow = TWO_BOARD_FOLD_DIAG_ID << 5;
   }
@@ -57,6 +57,21 @@ HAL_StatusTypeDef TwoBoard_Init(TwoBoard_HandleTypeDef *handle,
   status = HAL_CAN_Start(config->CAN);
   if (status != HAL_OK) return status;
   *handle = (TwoBoard_HandleTypeDef){.Init = *config, .LastTxTick = HAL_GetTick()};
+  return HAL_OK;
+}
+
+/** @brief 附接已经由折叠上板管理的 CAN1，不重复配置或启动外设。 */
+HAL_StatusTypeDef TwoBoard_Attach(TwoBoard_HandleTypeDef *handle,
+                                  const TwoBoard_InitTypeDef *config)
+{
+  if (handle == NULL || config == NULL || config->CAN == NULL ||
+      config->CAN->Instance != CAN1 || config->TimeoutMs == 0U ||
+      (config->Role != TWO_BOARD_LOWER && config->Role != TWO_BOARD_UPPER))
+  {
+    return HAL_ERROR;
+  }
+  *handle = (TwoBoard_HandleTypeDef){.Init = *config, .LastTxTick = HAL_GetTick(),
+      .SharedRx = true};
   return HAL_OK;
 }
 
@@ -172,6 +187,19 @@ static bool Receive(TwoBoard_HandleTypeDef *handle, const CAN_RxHeaderTypeDef *h
     fold->DiagnosticTick = HAL_GetTick();
     return true;
   }
+  if (handle->Init.Role == TWO_BOARD_LOWER &&
+      header->StdId == TWO_BOARD_FRICTION_TELEMETRY_ID)
+  {
+    handle->FrictionTelemetry = (TwoBoard_FrictionTelemetryTypeDef){
+      .Valid = true,
+      .LastRxTick = HAL_GetTick(),
+      .RightRPM = (int16_t)((uint16_t)data[0] | ((uint16_t)data[1] << 8)),
+      .LeftRPM = (int16_t)((uint16_t)data[2] | ((uint16_t)data[3] << 8)),
+      .RightCurrent = (int16_t)((uint16_t)data[4] | ((uint16_t)data[5] << 8)),
+      .LeftCurrent = (int16_t)((uint16_t)data[6] | ((uint16_t)data[7] << 8))
+    };
+    return true;
+  }
   uint32_t expected = handle->Init.Role == TWO_BOARD_LOWER ? TWO_BOARD_STATUS_ID : TWO_BOARD_CONTROL_ID;
   if (header->StdId != expected || data[0] != TWO_BOARD_VERSION) return false;
   if (handle->Init.Role == TWO_BOARD_UPPER)
@@ -208,11 +236,31 @@ static bool Receive(TwoBoard_HandleTypeDef *handle, const CAN_RxHeaderTypeDef *h
   return true;
 }
 
+/** @brief 由共用 FIFO 分发器提交标准报文。 */
+bool TwoBoard_ReceiveFrame(TwoBoard_HandleTypeDef *handle, const CAN_RxHeaderTypeDef *header,
+                           const uint8_t data[8])
+{
+  return handle != NULL && handle->Init.CAN != NULL && header != NULL && data != NULL &&
+      Receive(handle, header, data);
+}
+
+/** @brief 复制仍新鲜的摩擦轮遥测，过期或无数据时返回 false 和全零。 */
+bool TwoBoard_ReadFrictionTelemetry(const TwoBoard_HandleTypeDef *handle,
+                                    TwoBoard_FrictionTelemetryTypeDef *telemetry)
+{
+  if (telemetry == NULL) return false;
+  *telemetry = (TwoBoard_FrictionTelemetryTypeDef){0};
+  if (handle == NULL || handle->Init.Role != TWO_BOARD_LOWER || !handle->FrictionTelemetry.Valid ||
+      HAL_GetTick() - handle->FrictionTelemetry.LastRxTick >= TWO_BOARD_FRICTION_AGE_MS) return false;
+  *telemetry = handle->FrictionTelemetry;
+  return true;
+}
+
 /** @brief 每轮读取最多三个接收帧，下板每 10 ms 发意图，上板每 20 ms 发心跳。 */
 void TwoBoard_Poll(TwoBoard_HandleTypeDef *handle)
 {
   if (handle == NULL || handle->Init.CAN == NULL) return;
-  for (unsigned i = 0; i < 3U; i++)
+  for (unsigned i = 0; i < 3U && !handle->SharedRx; i++)
   {
     if (HAL_CAN_GetRxFifoFillLevel(handle->Init.CAN, CAN_RX_FIFO1) == 0U) break;
     CAN_RxHeaderTypeDef header;

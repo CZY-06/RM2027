@@ -8,6 +8,9 @@
 #include "stm32f4xx_hal.h"
 #include <stdbool.h>
 
+#define TWO_BOARD_CONTROL_ID 0x100U       /*!< 下板控制意图标准帧 ID。 */
+#define TWO_BOARD_FRICTION_TELEMETRY_ID 0x102U /*!< 上板摩擦轮转速、电流遥测帧 ID。 */
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -36,7 +39,7 @@ typedef struct
 {
   bool Enabled;               /*!< 下板输入来源已就绪且无急停。 */
   bool PitchEnabled;          /*!< 上板已升起且允许俯仰控制。 */
-  bool FrictionEnabled;       /*!< B 上位且实际已升起时的摩擦轮请求。 */
+  bool FrictionEnabled;       /*!< B 中位且实际已升起时的摩擦轮请求。 */
   int16_t PitchPermille;       /*!< 右杆纵向比例，-1000 至 1000。 */
   TwoBoard_FoldTypeDef Fold;   /*!< D 下位折叠、上位升起，无请求为 NONE。 */
   uint8_t FeedCount;           /*!< 1 球或 4 球请求，动作执行待标定。 */
@@ -63,7 +66,19 @@ typedef struct
 
 typedef struct
 {
+  bool Valid;               /*!< 收到过摩擦轮观测帧。 */
+  uint32_t LastRxTick;      /*!< 最近观测帧接收时刻，ms。 */
+  int16_t RightRPM;         /*!< 右摩擦轮反馈 rpm。 */
+  int16_t LeftRPM;          /*!< 左摩擦轮反馈 rpm。 */
+  int16_t RightCurrent;     /*!< 右摩擦轮反馈电流原始值。 */
+  int16_t LeftCurrent;      /*!< 左摩擦轮反馈电流原始值。 */
+} TwoBoard_FrictionTelemetryTypeDef;
+
+typedef struct
+{
   TwoBoard_FoldTelemetryTypeDef FoldTelemetry;
+  TwoBoard_FrictionTelemetryTypeDef FrictionTelemetry;
+  bool SharedRx;                         /*!< 由上板共用 FIFO 分发器提交帧。 */
   TwoBoard_InitTypeDef Init;
   TwoBoard_CommandTypeDef Command; /*!< 本地下发或接收到的意图。 */
   uint32_t LastRxTick;
@@ -83,6 +98,11 @@ HAL_StatusTypeDef TwoBoard_Init(TwoBoard_HandleTypeDef *handle,
 HAL_StatusTypeDef TwoBoard_SetCommand(TwoBoard_HandleTypeDef *handle,
                                       const TwoBoard_CommandTypeDef *command);
 void TwoBoard_Poll(TwoBoard_HandleTypeDef *handle);
+HAL_StatusTypeDef TwoBoard_Attach(TwoBoard_HandleTypeDef *handle, const TwoBoard_InitTypeDef *config);
+bool TwoBoard_ReceiveFrame(TwoBoard_HandleTypeDef *handle, const CAN_RxHeaderTypeDef *header,
+                           const uint8_t data[8]);
+bool TwoBoard_ReadFrictionTelemetry(const TwoBoard_HandleTypeDef *handle,
+                                    TwoBoard_FrictionTelemetryTypeDef *telemetry);
 HAL_StatusTypeDef TwoBoard_SetStatus(TwoBoard_HandleTypeDef *handle,
                                      const TwoBoard_StatusTypeDef *status);
 bool TwoBoard_ReadStatus(const TwoBoard_HandleTypeDef *handle, TwoBoard_StatusTypeDef *status);

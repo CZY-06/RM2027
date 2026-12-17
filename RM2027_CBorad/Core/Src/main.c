@@ -36,6 +36,9 @@
 #include "Imu_Diagnostic.h"
 #elif defined(RM2027_FOLD_ANGLE_TEST)
 #include "Fold_Angle_Test.h"
+#if defined(RM2027_UPPER_TRANSPORT)
+#include "Upper_Transport.h"
+#endif
 #endif
 #if defined(RM2027_GIMBAL_RELAY)
 #include "Gimbal_Relay.h"
@@ -125,6 +128,9 @@ int main(void)
 #if defined(RM2027_IMU_DIAG)
   ImuDiagnostic_Init();
 #elif defined(RM2027_FOLD_ANGLE_TEST)
+#if defined(RM2027_UPPER_TRANSPORT)
+  if (UpperTransport_Init(&hcan1, &hcan2) != HAL_OK) Error_Handler();
+#endif
   FoldAngle_InitTypeDef config;
   FoldAngle_StructInit(&config);
   if (FoldAngle_Init(&hcan1, &hcan2, &huart1, &config) != HAL_OK) Error_Handler();
@@ -166,6 +172,9 @@ int main(void)
     ImuDiagnostic_Poll();
 #elif defined(RM2027_FOLD_ANGLE_TEST)
     FoldAngle_Poll();
+#if defined(RM2027_UPPER_TRANSPORT)
+    UpperTransport_Poll();
+#endif
 #elif defined(RM2027_GIMBAL_RELAY)
 #if RM2027_BOARD_ROLE == RM2027_ROLE_UPPER
     GimbalApp_Poll(false);

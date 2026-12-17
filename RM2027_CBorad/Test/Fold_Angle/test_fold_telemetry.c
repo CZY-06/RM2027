@@ -20,6 +20,7 @@ HAL_StatusTypeDef HAL_CAN_ConfigFilter(CAN_HandleTypeDef *bus, CAN_FilterTypeDef
 {
   assert(bus == &can && f->FilterFIFOAssignment == CAN_FILTER_FIFO1);
   assert(f->FilterIdHigh == (0x101U << 5) && f->FilterMaskIdHigh == (0x113U << 5));
+  assert(f->FilterIdLow == (0x102U << 5));
   assert(f->FilterMaskIdLow == (0x114U << 5));
   return HAL_OK;
 }
@@ -67,9 +68,17 @@ int main(void)
   assert(fold.StatusValid && fold.Phase == 4U && fold.Flags == 0x6fU);
   assert(fabsf(fold.MeasuredRad + 1.002f) < 0.0001f && fabsf(fold.TargetRad + 2.040f) < 0.0001f);
   assert(!TwoBoard_Online(&link));
+  TwoBoard_FrictionTelemetryTypeDef friction;
+  Receive(&link, 0x102U, (uint8_t[8]){0x60,0xf0,0xa0,0x0f,0x9c,0xff,0x64,0});
+  assert(TwoBoard_ReadFrictionTelemetry(&link, &friction));
+  assert(friction.RightRPM == -4000 && friction.LeftRPM == 4000);
+  assert(friction.RightCurrent == -100 && friction.LeftCurrent == 100);
+  assert(!TwoBoard_Online(&link));
   now = 200U;
   TwoBoard_ReadFoldTelemetry(&link, &fold);
   assert(!fold.StatusValid && fold.DiagnosticValid && fold.BusReceived == 0x1234U);
+  now = 300U;
+  assert(!TwoBoard_ReadFrictionTelemetry(&link, &friction) && !friction.Valid);
   now = 600U;
   TwoBoard_ReadFoldTelemetry(&link, &fold);
   assert(!fold.DiagnosticValid);

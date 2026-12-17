@@ -18,7 +18,7 @@ typedef struct
   float Yaw, Pitch;             /*!< 遥控右杆或鼠标的云台输入比例。 */
   bool RaiseRequested;         /*!< D 上位升起、下位折叠，中间档沿用最近的端点请求。 */
   bool Raised;                 /*!< 上板在线并反馈云台实际已升起。 */
-  bool FrictionRequested;      /*!< B 上位且已升起时请求摩擦轮。 */
+  bool FrictionRequested;      /*!< 遥控 B 中位且已升起时请求摩擦轮。 */
   bool FrictionReady;          /*!< 上板在线并反馈摩擦轮转速就绪。 */
   uint8_t FeedCount;            /*!< 本次请求 1 或 4 球，0 表示无请求。 */
   uint8_t FeedSequence;         /*!< 每次有效吐球请求递增，保持档位不重发事件。 */

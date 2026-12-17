@@ -3,6 +3,11 @@
   * @brief   外层角度 PI -> 速度限幅 -> MIT 速度给定，测试折叠轴。
   */
 #include "Fold_Angle_Test.h"
+#if defined(RM2027_UPPER_TRANSPORT)
+#include "Upper_Transport.h"
+#include "Two_Board.h"
+#include "Shoot/Friction_Wheels.h"
+#endif
 #include "Board_Config.h"
 #include <math.h>
 #include <stdbool.h>
@@ -255,6 +260,9 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *can)
     busLastID = header.StdId;
     busLastData0 = header.DLC > 0U ? data[0] : 0U;
     busLastData1 = header.DLC > 1U ? data[1] : 0U;
+#if defined(RM2027_UPPER_TRANSPORT)
+    if (Friction_ParseFeedback(&header, data)) continue;
+#endif
     /* 下巴 Pitch：独立反馈，先于折叠轴 FeedbackID 过滤解析。 */
     if (header.DLC == 8U && header.StdId == pitch.FeedbackID &&
         (data[0] & 15U) == pitch.MotorID &&
@@ -344,6 +352,13 @@ static void ReceiveAction(uint32_t now)
     CAN_RxHeaderTypeDef header;
     uint8_t data[8];
     if (HAL_CAN_GetRxMessage(linkCAN, CAN_RX_FIFO1, &header, data) != HAL_OK) break;
+#if defined(RM2027_UPPER_TRANSPORT)
+    if (header.IDE == CAN_ID_STD && header.StdId == TWO_BOARD_CONTROL_ID)
+    {
+      (void)UpperTransport_Receive(&header, data);
+      continue;
+    }
+#endif
     if (header.IDE != CAN_ID_STD || header.RTR != CAN_RTR_DATA ||
         header.DLC != 4U || header.StdId != FOLD_COMMAND_ID ||
         data[0] != 0xA1U || data[2] > FOLD_RAISED ||
@@ -435,6 +450,9 @@ HAL_StatusTypeDef FoldAngle_Init(CAN_HandleTypeDef *link, CAN_HandleTypeDef *mot
 #if RM2027_BOARD_ROLE == RM2027_ROLE_LOWER
   linkFilter.FilterIdLow = linkFilter.FilterMaskIdLow = FOLD_DIAGNOSTIC_ID << 5;
   linkFilter.FilterMaskIdHigh = FOLD_MOTION_ID << 5;
+#elif defined(RM2027_UPPER_TRANSPORT)
+  /* 同一 FIFO 接收折叠命令和 v2 控制，由 ReceiveAction 分发。 */
+  linkFilter.FilterIdLow = linkFilter.FilterMaskIdLow = TWO_BOARD_CONTROL_ID << 5;
 #endif
   if (HAL_CAN_ConfigFilter(link, &linkFilter) != HAL_OK || HAL_CAN_Start(link) != HAL_OK) return HAL_ERROR;
   linkCAN = link;
@@ -854,6 +872,35 @@ void FoldAngle_Poll(void)
     Stop();
   }
 }
+#if defined(RM2027_UPPER_TRANSPORT)
+/** @brief 读取颈部和下巴反馈在线位图，位 0 和位 1 对应两轴。 */
+uint8_t FoldAngle_UpperFeedbackMask(void)
+{
+  uint32_t irq = __get_PRIMASK();
+  __disable_irq();
+  uint32_t now = HAL_GetTick();
+  uint8_t mask = 0U;
+  if (feedbackCount && now - feedbackTick < FEEDBACK_TIMEOUT_MS) mask |= 1U;
+  if (pitchFeedbackCount && now - pitchFeedbackTick < FEEDBACK_TIMEOUT_MS) mask |= 2U;
+  __set_PRIMASK(irq);
+  return mask;
+}
+
+/** @brief 升起意图、双轴使能和实际到位同时有效才返回 true。 */
+bool FoldAngle_UpperRaised(void)
+{
+  uint32_t irq = __get_PRIMASK();
+  __disable_irq();
+  bool enabled = motorState == 1U && pitchState == 1U;
+  float pitchMeasured = ((float)pitchPositionRaw * 2.0f / 65535.0f - 1.0f) * 12.5f;
+  __set_PRIMASK(irq);
+  return phase == PHASE_RUN && action == FOLD_RAISED && faultReason == 0U &&
+      targetReached && pitchReleased && enabled && FoldAngle_UpperFeedbackMask() == 3U &&
+      fabsf(measured - settings.RaisedRad) <= settings.PositionTolerance &&
+      fabsf(pitchMeasured - UPPER_PITCH_HORIZONTAL_RAD) <= settings.PositionTolerance;
+}
+#endif
+
 #if defined(FOLD_ANGLE_HOST_TEST)
 /* 主机测试钩子：只编译到测试目标，便于直接注入反馈和检查状态机。 */
 void FoldAngle_TestSetAction(uint8_t value)

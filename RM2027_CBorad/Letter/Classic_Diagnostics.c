@@ -8,6 +8,7 @@
 #include "Gimbal/Yaw_Axis.h"
 #include "Board_Config.h"
 #include "Board/LowerBoard.h"
+#include "Shoot/Transport_Disc.h"
 #include "can.h"
 #include <stdio.h>
 
@@ -16,7 +17,7 @@
 void ClassicDiagnostics_Poll(void)
 {
   static uint32_t previous;
-  static char line[2048];
+  static char line[2304];
   static unsigned length, pos;
   if (pos < length)
   {
@@ -85,14 +86,36 @@ void ClassicDiagnostics_Poll(void)
     static const char *const names[] = {"ALL", "CHASSIS", "YAW", "DISC"};
     static const char *const sources[] = {"OFF", "RADIO", "KEYBOARD"};
     int n = snprintf(line + count, sizeof(line) - (size_t)count,
-                     "LOWER mode=%s source=%s ready=%u A=%u B=%u C=%u D=%u CH5=%u CH6=%u spin=%u raised=%u friction=%u feed=%u event=%u\r\n",
+                     "LOWER mode=%s source=%s ready=%u A=%u B=%u C=%u D=%u CH5=%u CH6=%u spin=%u raised=%u friction=%u fready=%u feed=%u event=%u\r\n",
                      names[LowerMode_Get()], sources[LowerControl_Read()->Source],
                      (unsigned)LowerControl_Read()->Ready, input.SA, input.SB, input.SC, input.SD,
                      input.Receiver.Input.ET08.Raw[4], input.Receiver.Input.ET08.Raw[5],
                      (unsigned)LowerControl_Read()->Spin,
                      (unsigned)LowerControl_Read()->Raised,
                      (unsigned)LowerControl_Read()->FrictionRequested,
+                     (unsigned)LowerControl_Read()->FrictionReady,
                      LowerControl_Read()->FeedCount, LowerControl_Read()->FeedSequence);
+    if (n < 0 || (size_t)n >= sizeof(line) - (size_t)count) return;
+    count += n;
+    TwoBoard_FrictionTelemetryTypeDef frictionTelemetry;
+    if (LowerBoard_ReadFrictionTelemetry(&frictionTelemetry))
+    {
+      n = snprintf(line + count, sizeof(line) - (size_t)count,
+          "FRIC rpm=[%d,%d] cur=[%d,%d] age_ms=%lu\r\n",
+          frictionTelemetry.RightRPM, frictionTelemetry.LeftRPM,
+          frictionTelemetry.RightCurrent, frictionTelemetry.LeftCurrent,
+          (unsigned long)(HAL_GetTick() - frictionTelemetry.LastRxTick));
+      if (n < 0 || (size_t)n >= sizeof(line) - (size_t)count) return;
+      count += n;
+    }
+    Disc_StatusTypeDef discStatus;
+    Disc_GetStatus(&discStatus);
+    n = snprintf(line + count, sizeof(line) - (size_t)count,
+        "DISC state=%u pending=%u fault=%u pos=%ld target=%.0f rpm=%d cur=%d cmd=%d seq=%lu\r\n",
+        (unsigned)discStatus.State, (unsigned)discStatus.PendingBalls,
+        (unsigned)discStatus.Fault, (long)discStatus.PositionCounts,
+        (double)discStatus.TargetCounts, discStatus.RotorRPM, discStatus.CurrentRaw,
+        discStatus.Command, (unsigned long)discStatus.FeedSequence);
     if (n < 0 || (size_t)n >= sizeof(line) - (size_t)count) return;
     count += n;
 #if defined(RM2027_GIMBAL_RC_BRIDGE)

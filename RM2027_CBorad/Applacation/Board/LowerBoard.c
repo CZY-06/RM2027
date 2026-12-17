@@ -80,6 +80,12 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *can)
   }
 }
 
+/** @brief 读取上板摩擦轮遥测，过期时返回 false。 */
+bool LowerBoard_ReadFrictionTelemetry(TwoBoard_FrictionTelemetryTypeDef *telemetry)
+{
+  return TwoBoard_ReadFrictionTelemetry(&lowerLink, telemetry);
+}
+
 /** @brief 向下板串口诊断提供最近的颈部状态，过期标志由 CAN1 模块给出。 */
 void LowerBoard_ReadFoldTelemetry(TwoBoard_FoldTelemetryTypeDef *out)
 {

@@ -6,6 +6,7 @@
 #define FOLD_ANGLE_TEST_H                 /*!< 防止重复包含 Fold_Angle_Test.h。 */
 
 #include "stm32f4xx_hal.h"
+#include <stdbool.h>
 
 typedef struct
 {
@@ -24,5 +25,9 @@ HAL_StatusTypeDef FoldAngle_Init(CAN_HandleTypeDef *link, CAN_HandleTypeDef *mot
                                  UART_HandleTypeDef *serial,
                                  const FoldAngle_InitTypeDef *config);
 void FoldAngle_Poll(void);
+#if defined(RM2027_UPPER_TRANSPORT)
+bool FoldAngle_UpperRaised(void);
+uint8_t FoldAngle_UpperFeedbackMask(void);
+#endif
 
 #endif

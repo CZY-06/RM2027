@@ -10,8 +10,8 @@ static Lower_ModeTypeDef mode = LOWER_ALL;
 static Lower_ControlTypeDef control;
 static uint32_t lastKeyTick, lastMouseTick, changeTick;
 static bool wheelRequest, upperOnline, upperRaised, upperFrictionReady;
-static bool cReleased, lastRaiseRequested;
-static uint8_t previousC = ET08_SWITCH_UNKNOWN;
+static bool cArmed, lastRaiseRequested;
+static uint8_t cPending;
 static uint8_t candidateC = ET08_SWITCH_UNKNOWN;
 static uint32_t cChangeTick;
 static float mouseYaw, mousePitch;
@@ -66,7 +66,8 @@ static void ReleaseControl(uint32_t now)
 {
   control.Ready = false;
   LowerControl_CancelKey();
-  cReleased = false;
+  cArmed = false;
+  cPending = 0U;
   control.FeedCount = 0U;
   mouseReceiving = false;
   changeTick = now;
@@ -241,8 +242,10 @@ void LowerMode_Poll(const RemoteControlTest_InputTypeDef *input)
     control.Spin = input->SB == 0U;
     if (control.Spin) control.Turn = 1.0f;
   }
-  bool shootAllowed = active && LowerMode_Allows(LOWER_DISC) &&
-      input->SB == 0U && control.RaiseRequested && control.Raised;
+  /* B 中位允许运输，B 上位保留小陀螺，键鼠模式撤销运输资格。 */
+  bool shootAllowed = source == CONTROL_RADIO && active &&
+      LowerMode_Allows(LOWER_DISC) && input->SB == 1U &&
+      control.RaiseRequested && control.Raised;
   control.FrictionRequested = shootAllowed;
   if (candidateC != input->SC)
   {
@@ -253,18 +256,39 @@ void LowerMode_Poll(const RemoteControlTest_InputTypeDef *input)
   bool feedAllowed = shootAllowed && control.FrictionReady && input->SC <= 2U;
   if (!feedAllowed)
   {
-    cReleased = false;
+    cArmed = false;
+    cPending = 0U;
     control.FeedCount = 0U;
   }
-  else if (stableC && input->SC == 2U)
+  else if (stableC)
   {
-    cReleased = true;
-    control.FeedCount = 0U;
+    if (input->SC == 2U)
+    {
+      /* C 下位待命/确认：首次回到下位只取得资格，之后每次回下位确认一次。 */
+      if (!cArmed)
+      {
+        cArmed = true;
+        cPending = 0U;
+        control.FeedCount = 0U;
+      }
+      else if (cPending != 0U)
+      {
+        control.FeedCount = cPending;
+        control.FeedSequence++;
+        cPending = 0U;
+      }
+    }
+    else if (cArmed)
+    {
+      /* 经过中位或上位只更新待确认选择；上位一旦稳定识别即锁定 4 球。 */
+      if (input->SC == 0U)
+      {
+        cPending = 4U;
+      }
+      else if (cPending != 4U)
+      {
+        cPending = 1U;
+      }
+    }
   }
-  else if (stableC && cReleased && input->SC != previousC)
-  {
-    control.FeedCount = input->SC == 1U ? 1U : 4U;
-    control.FeedSequence++;
-  }
-  if (stableC) previousC = input->SC;
 }
