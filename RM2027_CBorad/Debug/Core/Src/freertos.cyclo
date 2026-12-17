@@ -1,0 +1,2 @@
+../Core/Src/freertos.c:96:6:MX_FREERTOS_Init	2
+../Core/Src/freertos.c:138:6:StartDefaultTask	1

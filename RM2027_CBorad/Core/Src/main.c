@@ -18,6 +18,7 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "cmsis_os.h"
 #include "can.h"
 #include "dma.h"
 #include "spi.h"
@@ -79,6 +80,7 @@
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
+void MX_FREERTOS_Init(void);
 /* USER CODE BEGIN PFP */
 
 /* USER CODE END PFP */
@@ -158,40 +160,23 @@ int main(void)
 #endif
   /* USER CODE END 2 */
 
+  /* Init scheduler */
+  osKernelInitialize();  /* Call init function for freertos objects (in cmsis_os2.c) */
+  MX_FREERTOS_Init();
+
+  /* Start scheduler */
+  osKernelStart();
+
+  /* We should never get here as control is now taken by the scheduler */
+
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
+  Error_Handler();  /* 调度器启动失败时停在错误处理。 */
   while (1)
   {
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-#ifdef CAN_AUTOBOOT
-    AutoBoot_Poll();
-#endif
-#if defined(RM2027_IMU_DIAG)
-    ImuDiagnostic_Poll();
-#elif defined(RM2027_FOLD_ANGLE_TEST)
-    FoldAngle_Poll();
-#if defined(RM2027_UPPER_TRANSPORT)
-    UpperTransport_Poll();
-#endif
-#elif defined(RM2027_GIMBAL_RELAY)
-#if RM2027_BOARD_ROLE == RM2027_ROLE_UPPER
-    GimbalApp_Poll(false);
-#endif
-    GimbalRelay_Poll();
-#elif RM2027_BOARD_ROLE == RM2027_ROLE_LOWER
-    LowerBoard_Poll();
-#else
-#if !defined(RM2027_FOLD_OBSERVE_TEST)
-    UpperBoard_Poll();
-#endif
-#if defined(RM2027_FOLD_OBSERVE_TEST)
-    GimbalApp_Poll(false);
-#elif defined(RM2027_SHOOT_TEST)
-    ShootObserve_Poll();
-#endif
-#endif
   }
   /* USER CODE END 3 */
 }
@@ -244,6 +229,28 @@ void SystemClock_Config(void)
 /* USER CODE BEGIN 4 */
 
 /* USER CODE END 4 */
+
+/**
+  * @brief  Period elapsed callback in non blocking mode
+  * @note   This function is called  when TIM6 interrupt took place, inside
+  * HAL_TIM_IRQHandler(). It makes a direct call to HAL_IncTick() to increment
+  * a global variable "uwTick" used as application time base.
+  * @param  htim : TIM handle
+  * @retval None
+  */
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
+{
+  /* USER CODE BEGIN Callback 0 */
+
+  /* USER CODE END Callback 0 */
+  if (htim->Instance == TIM6)
+  {
+    HAL_IncTick();
+  }
+  /* USER CODE BEGIN Callback 1 */
+
+  /* USER CODE END Callback 1 */
+}
 
 /**
   * @brief  This function is executed in case of error occurrence.

@@ -104,7 +104,7 @@ bool App_ReadLeftStick(int16_t *x, int16_t *y)
 
 当前固件通过 CAN2 对四台 C620 发送底盘组帧，CAN1 留给双 C 板之间通信。USART3 读取遥控器；打开 [键盘页面](../Test/Classic_test/keyboard.html) 后，USART1 接收电脑端的键。当前固件选用 ET08；改用 DT7 时在 main.c 选择 RC_DT7 并编译烧录。无需改 CubeMX 外设参数。
 
-USART1 当前默认输出 JustFloat 波形，可用 VOFA+ 观察，同时用 ET08 操作底盘。查看网页文本回传时，将 `classic_test.h` 中的 `CLASSIC_VOFA_ENABLED` 改为 0 后编译烧录。配置与通道表见 [VOFA+ 调参指南](../PID/VOFA+波形观察与PID调参指南.md)。
+USART1 默认输出文本诊断，可查看网页回传。使用 VOFA+ 观察波形时，将 `Extern/Classic/Chassis_Wheels.h` 中的 `CLASSIC_VOFA_ENABLED` 改为 1 后编译烧录。配置与通道表见 [VOFA+ 调参指南](../PID/VOFA+波形观察与PID调参指南.md)。
 
 - 当前拨杆、轴分配与 UART1 键盘仲裁见 [远程控制接口速查表](../Applacation/Remote_Control/远程控制接口速查表.md)。
 - 上电先让三个参与控制的轴回中。键盘的 W/S/A/D/Q/E 可在摇杆运动期间直接接管。松开运动键先发零电流；停止流程结束并检测到摇杆回中后，下一次拨杆才会重新产生运动。键盘连接后的空闲心跳不会一直抢占摇杆。

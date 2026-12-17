@@ -1,0 +1,8 @@
+../Extern/Gimbal/Yaw_Axis.c:48:14:ReadFloat	24	static
+../Extern/Gimbal/Yaw_Axis.c:59:19:Gimbal_YawTestInit	72	static
+../Extern/Gimbal/Yaw_Axis.c:93:6:Gimbal_YawParseFeedback	32	static
+../Extern/Gimbal/Yaw_Axis.c:146:13:Disarm	8	static
+../Extern/Gimbal/Yaw_Axis.c:158:26:SendCommand	80	static
+../Extern/Gimbal/Yaw_Axis.c:206:26:ReadParameter	48	static
+../Extern/Gimbal/Yaw_Axis.c:225:13:ObserveTx	8	static
+../Extern/Gimbal/Yaw_Axis.c:248:6:Gimbal_YawTestPoll	224	static,ignoring_inline_asm

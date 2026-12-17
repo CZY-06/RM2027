@@ -22,7 +22,7 @@
 
 /* Define to prevent recursive inclusion -------------------------------------*/
 #ifndef __STM32F4xx_HAL_CONF_H
-#define __STM32F4xx_HAL_CONF_H            /*!< 防止重复包含 stm32f4xx_hal_conf.h。 */
+#define __STM32F4xx_HAL_CONF_H
 
 #ifdef __cplusplus
  extern "C" {
@@ -35,11 +35,11 @@
 /**
   * @brief This is the list of modules to be used in the HAL driver
   */
-#define HAL_MODULE_ENABLED                /*!< 启用本工程的 HAL 驱动配置。 */
+#define HAL_MODULE_ENABLED
 
   /* #define HAL_CRYP_MODULE_ENABLED */
 /* #define HAL_ADC_MODULE_ENABLED */
-#define HAL_CAN_MODULE_ENABLED            /*!< 启用 HAL 的 CAN 驱动模块。 */
+#define HAL_CAN_MODULE_ENABLED
 /* #define HAL_CRC_MODULE_ENABLED */
 /* #define HAL_CAN_LEGACY_MODULE_ENABLED */
 /* #define HAL_DAC_MODULE_ENABLED */
@@ -62,9 +62,9 @@
 /* #define HAL_SAI_MODULE_ENABLED */
 /* #define HAL_SD_MODULE_ENABLED */
 /* #define HAL_MMC_MODULE_ENABLED */
-#define HAL_SPI_MODULE_ENABLED            /*!< 启用 HAL 的 SPI 驱动模块。 */
-#define HAL_TIM_MODULE_ENABLED            /*!< 启用 HAL 的 TIM 驱动模块。 */
-#define HAL_UART_MODULE_ENABLED           /*!< 启用 HAL 的 UART 驱动模块。 */
+#define HAL_SPI_MODULE_ENABLED
+#define HAL_TIM_MODULE_ENABLED
+#define HAL_UART_MODULE_ENABLED
 /* #define HAL_USART_MODULE_ENABLED */
 /* #define HAL_IRDA_MODULE_ENABLED */
 /* #define HAL_SMARTCARD_MODULE_ENABLED */
@@ -81,13 +81,13 @@
 /* #define HAL_SPDIFRX_MODULE_ENABLED */
 /* #define HAL_DFSDM_MODULE_ENABLED */
 /* #define HAL_LPTIM_MODULE_ENABLED */
-#define HAL_GPIO_MODULE_ENABLED           /*!< 启用 HAL 的 GPIO 驱动模块。 */
-#define HAL_EXTI_MODULE_ENABLED           /*!< 启用 HAL 的 EXTI 驱动模块。 */
-#define HAL_DMA_MODULE_ENABLED            /*!< 启用 HAL 的 DMA 驱动模块。 */
-#define HAL_RCC_MODULE_ENABLED            /*!< 启用 HAL 的 RCC 驱动模块。 */
-#define HAL_FLASH_MODULE_ENABLED          /*!< 启用 HAL 的 FLASH 驱动模块。 */
-#define HAL_PWR_MODULE_ENABLED            /*!< 启用 HAL 的 PWR 驱动模块。 */
-#define HAL_CORTEX_MODULE_ENABLED         /*!< 启用 HAL 的 CORTEX 驱动模块。 */
+#define HAL_GPIO_MODULE_ENABLED
+#define HAL_EXTI_MODULE_ENABLED
+#define HAL_DMA_MODULE_ENABLED
+#define HAL_RCC_MODULE_ENABLED
+#define HAL_FLASH_MODULE_ENABLED
+#define HAL_PWR_MODULE_ENABLED
+#define HAL_CORTEX_MODULE_ENABLED
 
 /* ########################## HSE/HSI Values adaptation ##################### */
 /**
@@ -149,10 +149,10 @@
   */
 #define  VDD_VALUE		      3300U /*!< Value of VDD in mv */
 #define  TICK_INT_PRIORITY            15U   /*!< tick interrupt priority */
-#define  USE_RTOS                     0U  /*!< HAL 的 RTOS 配置开关，0 表示关闭。 */
-#define  PREFETCH_ENABLE              1U  /*!< Flash 指令预取开关，1 表示启用。 */
-#define  INSTRUCTION_CACHE_ENABLE     1U  /*!< Flash 指令缓存开关，1 表示启用。 */
-#define  DATA_CACHE_ENABLE            1U  /*!< Flash 数据缓存开关，1 表示启用。 */
+#define  USE_RTOS                     0U
+#define  PREFETCH_ENABLE              1U
+#define  INSTRUCTION_CACHE_ENABLE     1U
+#define  DATA_CACHE_ENABLE            1U
 
 #define  USE_HAL_ADC_REGISTER_CALLBACKS         0U /* ADC register callback disabled       */
 #define  USE_HAL_CAN_REGISTER_CALLBACKS         0U /* CAN register callback disabled       */
@@ -206,12 +206,12 @@
 /* Section 1 : Ethernet peripheral configuration */
 
 /* MAC ADDRESS: MAC_ADDR0:MAC_ADDR1:MAC_ADDR2:MAC_ADDR3:MAC_ADDR4:MAC_ADDR5 */
-#define MAC_ADDR0   2U                    /*!< 以太网 MAC 地址从左到右的第 1 个字节。 */
-#define MAC_ADDR1   0U                    /*!< 以太网 MAC 地址从左到右的第 2 个字节。 */
-#define MAC_ADDR2   0U                    /*!< 以太网 MAC 地址从左到右的第 3 个字节。 */
-#define MAC_ADDR3   0U                    /*!< 以太网 MAC 地址从左到右的第 4 个字节。 */
-#define MAC_ADDR4   0U                    /*!< 以太网 MAC 地址从左到右的第 5 个字节。 */
-#define MAC_ADDR5   0U                    /*!< 以太网 MAC 地址从左到右的第 6 个字节。 */
+#define MAC_ADDR0   2U
+#define MAC_ADDR1   0U
+#define MAC_ADDR2   0U
+#define MAC_ADDR3   0U
+#define MAC_ADDR4   0U
+#define MAC_ADDR5   0U
 
 /* Definition of the Ethernet driver buffers size and count */
 #define ETH_RX_BUF_SIZE                ETH_MAX_PACKET_SIZE /* buffer size for receive               */
@@ -222,14 +222,14 @@
 /* Section 2: PHY configuration section */
 
 /* DP83848_PHY_ADDRESS Address*/
-#define DP83848_PHY_ADDRESS               /*!< DP83848 以太网 PHY 的地址配置，本模板未指定地址值。 */
+#define DP83848_PHY_ADDRESS
 /* PHY Reset delay these values are based on a 1 ms Systick interrupt*/
-#define PHY_RESET_DELAY                 0x000000FFU  /*!< 以太网 PHY 复位后的等待时间，以 1 ms 系统节拍计。 */
+#define PHY_RESET_DELAY                 0x000000FFU
 /* PHY Configuration delay */
-#define PHY_CONFIG_DELAY                0x00000FFFU  /*!< 以太网 PHY 配置后的等待时间，以 1 ms 系统节拍计。 */
+#define PHY_CONFIG_DELAY                0x00000FFFU
 
-#define PHY_READ_TO                     0x0000FFFFU  /*!< 读取 PHY 寄存器时使用的超时阈值。 */
-#define PHY_WRITE_TO                    0x0000FFFFU  /*!< 写入 PHY 寄存器时使用的超时阈值。 */
+#define PHY_READ_TO                     0x0000FFFFU
+#define PHY_WRITE_TO                    0x0000FFFFU
 
 /* Section 3: Common PHY Registers */
 
@@ -264,7 +264,7 @@
 * Deactivated: CRC code cleaned from driver
 */
 
-#define USE_SPI_CRC                     0U  /*!< HAL SPI 的 CRC 功能开关，0 表示关闭。 */
+#define USE_SPI_CRC                     0U
 
 /* Includes ------------------------------------------------------------------*/
 /**
@@ -481,11 +481,11 @@
   *         If expr is true, it returns no value.
   * @retval None
   */
-  #define assert_param(expr) ((expr) ? (void)0U : assert_failed((uint8_t *)__FILE__, __LINE__))  /*!< 完整断言开启时，条件为假则报告源文件和行号。 */
+  #define assert_param(expr) ((expr) ? (void)0U : assert_failed((uint8_t *)__FILE__, __LINE__))
 /* Exported functions ------------------------------------------------------- */
   void assert_failed(uint8_t* file, uint32_t line);
 #else
-  #define assert_param(expr) ((void)0U)   /*!< 完整断言关闭时忽略参数检查。 */
+  #define assert_param(expr) ((void)0U)
 #endif /* USE_FULL_ASSERT */
 
 #ifdef __cplusplus

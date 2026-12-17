@@ -20,7 +20,7 @@
 
 /* Define to prevent recursive inclusion -------------------------------------*/
 #ifndef __MAIN_H
-#define __MAIN_H                          /*!< 防止重复包含 main.h。 */
+#define __MAIN_H
 
 #ifdef __cplusplus
 extern "C" {

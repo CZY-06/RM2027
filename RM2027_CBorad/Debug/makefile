@@ -10,14 +10,27 @@ RM := rm -rf
 # All of the sources participating in the build are defined here
 -include sources.mk
 -include Wheel_kinematics/subdir.mk
--include Test/Classic_test/subdir.mk
+-include TWO_Borad_Connect/subdir.mk
 -include RC_Control_Computation/subdir.mk
 -include PID/subdir.mk
 -include Motor_Drivers/subdir.mk
+-include Middlewares/Third_Party/FreeRTOS/Source/portable/MemMang/subdir.mk
+-include Middlewares/Third_Party/FreeRTOS/Source/portable/GCC/ARM_CM4F/subdir.mk
+-include Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/subdir.mk
+-include Middlewares/Third_Party/FreeRTOS/Source/subdir.mk
+-include Letter/subdir.mk
+-include Extern/Shoot/subdir.mk
+-include Extern/Gimbal/subdir.mk
+-include Extern/Common/subdir.mk
+-include Extern/Classic/subdir.mk
 -include Drivers/STM32F4xx_HAL_Driver/Src/subdir.mk
 -include Core/Startup/subdir.mk
 -include Core/Src/subdir.mk
--include Chassis_Control/subdir.mk
+-include Applacation/Shoot/subdir.mk
+-include Applacation/Remote_Control/subdir.mk
+-include Applacation/Gimbal/subdir.mk
+-include Applacation/Classic/subdir.mk
+-include Applacation/Board/subdir.mk
 -include objects.mk
 
 ifneq ($(MAKECMDGOALS),clean)
@@ -66,8 +79,8 @@ all: main-build
 main-build: RM2027_CBorad.elf secondary-outputs
 
 # Tool invocations
-RM2027_CBorad.elf RM2027_CBorad.map: $(OBJS) $(USER_OBJS) /home/czy/STM32CubeIDE/workspace_1.19.0/RM2027_CBorad/STM32F407IGHX_FLASH.ld makefile objects.list $(OPTIONAL_TOOL_DEPS)
-	arm-none-eabi-gcc -o "RM2027_CBorad.elf" @"objects.list" $(USER_OBJS) $(LIBS) -mcpu=cortex-m4 -T"/home/czy/STM32CubeIDE/workspace_1.19.0/RM2027_CBorad/STM32F407IGHX_FLASH.ld" --specs=nosys.specs -Wl,-Map="RM2027_CBorad.map" -Wl,--gc-sections -static --specs=nano.specs -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb -Wl,--start-group -lc -lm -Wl,--end-group
+RM2027_CBorad.elf RM2027_CBorad.map: $(OBJS) $(USER_OBJS) /home/czy/D/RM2027_Foot_Soldier/RM2027_CBorad/STM32F407IGHX_FLASH.ld makefile objects.list $(OPTIONAL_TOOL_DEPS)
+	arm-none-eabi-gcc -o "RM2027_CBorad.elf" @"objects.list" $(USER_OBJS) $(LIBS) -mcpu=cortex-m4 -T"/home/czy/D/RM2027_Foot_Soldier/RM2027_CBorad/STM32F407IGHX_FLASH.ld" --specs=nosys.specs -Wl,-Map="RM2027_CBorad.map" -Wl,--gc-sections -static --specs=nano.specs -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb -Wl,--start-group -lc -lm -Wl,--end-group
 	@echo 'Finished building target: $@'
 	@echo ' '
 

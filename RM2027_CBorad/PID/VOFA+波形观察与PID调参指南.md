@@ -11,12 +11,12 @@
 | 四轮独立速度闭环 | 已接入，默认 Kp=8、Ki=10、Kd=0 |
 | PID 计算周期 | 10 ms，积分和微分使用实际经过的秒数 |
 | 电流给定上限 | 每轮 ±10000，积分项上限 ±3000 |
-| 默认串口输出 | USART1，115200、8N1，JustFloat，目标采样频率 100 Hz |
-| 原串口状态文本 | 将 CLASSIC_VOFA_ENABLED 设为 0 后编译烧录，约每 500 ms 一行 |
+| 默认串口输出 | USART1，115200、8N1，文本诊断，约每 500 ms 一行 |
+| JustFloat 波形 | 将 CLASSIC_VOFA_ENABLED 设为 1 后编译烧录，目标采样频率 100 Hz |
 | VOFA+ 多通道波形 | 已接入 14 通道，默认观察右前轮 ID1 |
 | 在 VOFA+ 上修改 Kp、Ki、Kd | 需要专门的参数接收和应用逻辑 |
 
-**波形发送已接入主循环。编译烧录当前工程后，可按第 5 节配置 VOFA+，在线参数接收与应用接口仍待实现。**
+**波形发送已接入主循环。开启波形输出并编译烧录后，可按第 5 节配置 VOFA+，在线参数接收与应用接口仍待实现。**
 
 现在车辆处于机械维修阶段，可以先安装软件、确认串口权限、理解通道和参数。实际调整闭环需要恢复电机和 CAN 反馈；当前底盘程序要求四轮反馈在线。
 
@@ -52,7 +52,7 @@
 | 校验 | None |
 | 停止位 | 1 |
 | 流控 | None |
-| 当前默认波形模式 | JustFloat |
+| 波形解析协议 | JustFloat |
 | 原文本模式或十六进制查看 | RawData |
 
 在 VOFA+ 打开串口前，关闭网页的串口连接和 `pio device monitor`。同一 CDC 端口的接收数据应由当前使用的上位机独占。
@@ -207,25 +207,17 @@ void Classic_VofaPoll(void)
 
 ### 4.2 声明和主循环调用
 
-`classic_test.h` 中已有声明。
+`Extern/Classic/Chassis_Wheels.h` 中已有声明。
 
 ```c
 void Classic_VofaPoll(void);
 ```
 
-`main.c` 的 `USER CODE BEGIN 3` 根据 `CLASSIC_VOFA_ENABLED` 选择输出方式，默认运行下面的顺序。
-
-```c
-RC_Poll();
-Classic_TestPoll();
-Classic_VofaPoll();
-```
-
-`classic_test.h` 中的开关默认值为 1。
+`Applacation/Classic/Classic_App.c` 根据 `CLASSIC_VOFA_ENABLED` 选择波形或文本输出。开关定义在 `Extern/Classic/Chassis_Wheels.h`，默认值为 0。
 
 ```c
 #ifndef CLASSIC_VOFA_ENABLED
-#define CLASSIC_VOFA_ENABLED 1U  /* 1 输出 JustFloat 波形，0 输出原串口状态文本。 */
+#define CLASSIC_VOFA_ENABLED 0U  /* 底盘测试输出文本诊断。1 输出 JustFloat 波形。 */
 #endif
 ```
 
@@ -245,7 +237,7 @@ pid:300.000000,280.000000,20.000000\n
 
 ## 5. 在 VOFA+ 中把图画出来
 
-以下步骤用于当前默认波形模式的固件。界面按官方文档描述，具体布局随安装版本可能有所不同。[S1][S4][S5]
+按第 4.2 节将 `CLASSIC_VOFA_ENABLED` 设为 1 并重新编译烧录后，按以下步骤配置 VOFA+。界面按官方文档描述，具体布局随安装版本可能有所不同。[S1][S4][S5]
 
 1. 关闭占用串口的网页和串口监视器，启动 VOFA+。
 2. 选择实际的 CDC 端口，设置 115200、8N1，并选择 JustFloat。
