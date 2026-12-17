@@ -50,8 +50,20 @@ typedef struct
   uint8_t MotorMask;       /*!< 折叠、俯仰、右轮、左轮分别对应位 0 至 3。 */
 } TwoBoard_StatusTypeDef;
 
+/** 下板保存的颈部只读遥测，状态和诊断来自不同周期的 CAN 帧。 */
 typedef struct
 {
+  bool StatusValid, DiagnosticValid;                       /*!< 对应报文已收到且读取时仍新鲜。 */
+  uint32_t StatusTick, DiagnosticTick;                     /*!< 对应报文接收时刻，ms。 */
+  uint8_t Phase, Flags, Fault;                             /*!< 颈部阶段、状态位、首次故障码。 */
+  float MeasuredRad, TargetRad, VelocityRadps;              /*!< 实测位置、目标位置和目标速度。 */
+  uint16_t BusReceived, BusLastID;                          /*!< 上板 CAN2 接收计数与最近帧 ID。 */
+  uint8_t BusLastData0, BusLastData1, BusEsr;               /*!< 最近帧前两字节和错误寄存器低字节。 */
+} TwoBoard_FoldTelemetryTypeDef;
+
+typedef struct
+{
+  TwoBoard_FoldTelemetryTypeDef FoldTelemetry;
   TwoBoard_InitTypeDef Init;
   TwoBoard_CommandTypeDef Command; /*!< 本地下发或接收到的意图。 */
   uint32_t LastRxTick;
@@ -74,6 +86,7 @@ void TwoBoard_Poll(TwoBoard_HandleTypeDef *handle);
 HAL_StatusTypeDef TwoBoard_SetStatus(TwoBoard_HandleTypeDef *handle,
                                      const TwoBoard_StatusTypeDef *status);
 bool TwoBoard_ReadStatus(const TwoBoard_HandleTypeDef *handle, TwoBoard_StatusTypeDef *status);
+void TwoBoard_ReadFoldTelemetry(const TwoBoard_HandleTypeDef *handle, TwoBoard_FoldTelemetryTypeDef *out);
 bool TwoBoard_Online(const TwoBoard_HandleTypeDef *handle);
 bool TwoBoard_ReadCommand(const TwoBoard_HandleTypeDef *handle,
                            TwoBoard_CommandTypeDef *command);

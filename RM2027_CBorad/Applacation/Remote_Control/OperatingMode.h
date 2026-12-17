@@ -34,5 +34,8 @@ Lower_ModeTypeDef LowerMode_Get(void);
 const Lower_ControlTypeDef *LowerControl_Read(void);
 void LowerControl_CancelKey(void);
 bool LowerControl_TakeWheelTest(void);
+#if defined(RM2027_PID_TUNE_DIAG)
+uint8_t LowerControl_TakeTuneKey(void);
+#endif
 
 #endif

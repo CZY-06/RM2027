@@ -62,6 +62,7 @@ typedef struct
   uint32_t RemoteDisarms;              /*!< 已取得资格后被撤销的次数。 */
   uint8_t LastDisarm;                  /*!< 位图：1 遥控离线，2 轮反馈，4 周期延迟，8 键盘，16 停止请求，32 单轮。 */
   uint32_t TxOK, TxArbitrationLost, TxBusError; /*!< bxCAN 邮箱完成状态累计值。 */
+  uint8_t Braking;                     /*!< 遥控松杆后四轮处于主动制动。 */
   uint32_t TxQueued;                   /*!< 成功交给 bxCAN 发送邮箱的帧数。 */
   uint32_t TxFailed;                   /*!< 邮箱忙或提交失败次数。 */
   uint32_t Rejected;                   /*!< 无效或未满足启动条件的请求数。 */

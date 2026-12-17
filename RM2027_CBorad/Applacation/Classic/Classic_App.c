@@ -3,6 +3,9 @@
   * @brief   四轮全向底盘应用入口，转交执行层处理。
   */
 #include "Classic_App.h"
+#if defined(RM2027_HEADING_TUNE)
+#include "Pid_Tune_Diagnostics.h"
+#endif
 #include "Classic/Chassis_Wheels.h"
 #include "Board_Config.h"
 
@@ -40,7 +43,9 @@ bool ClassicApp_KeyboardOverride(void)
   */
 void ClassicApp_Report(void)
 {
-#if CLASSIC_VOFA_ENABLED
+#if defined(RM2027_HEADING_TUNE)
+  PidTuneDiagnostics_Poll();
+#elif CLASSIC_VOFA_ENABLED
   Classic_VofaPoll();
 #elif RM2027_BOARD_ROLE == RM2027_ROLE_LOWER
   ClassicDiagnostics_Poll();

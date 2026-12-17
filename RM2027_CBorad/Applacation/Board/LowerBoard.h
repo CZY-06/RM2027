@@ -6,8 +6,10 @@
 #define LOWER_BOARD_H                     /*!< 防止重复包含 LowerBoard.h。 */
 
 #include "stm32f4xx_hal.h"
+#include "Two_Board.h"
 
 HAL_StatusTypeDef LowerBoard_Init(CAN_HandleTypeDef *can);
 void LowerBoard_Poll(void);
+void LowerBoard_ReadFoldTelemetry(TwoBoard_FoldTelemetryTypeDef *out);
 
 #endif /* LOWER_BOARD_H */

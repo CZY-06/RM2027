@@ -7,6 +7,10 @@
 
 #define TWO_BOARD_CONTROL_ID 0x100U       /*!< 下板向上板发送控制帧使用的 CAN1 标准 ID。 */
 #define TWO_BOARD_STATUS_ID  0x101U       /*!< 上板向下板发送状态帧使用的 CAN1 标准 ID。 */
+#define TWO_BOARD_FOLD_STATUS_ID 0x113U   /*!< 上板颈部位置与状态，只读标准帧。 */
+#define TWO_BOARD_FOLD_DIAG_ID 0x114U     /*!< 上板颈部首次故障和 CAN2 诊断，只读标准帧。 */
+#define TWO_BOARD_FOLD_STATUS_MS 200U     /*!< 50 ms 周期状态帧的有效时限，ms。 */
+#define TWO_BOARD_FOLD_DIAG_MS 600U       /*!< 200 ms 周期诊断帧的有效时限，ms。 */
 #define TWO_BOARD_VERSION    2U           /*!< 板间协议版本号，接收端按首字节校验版本。 */
 
 /** @brief 填写 CAN1 双板通信的默认参数。 */
@@ -43,6 +47,11 @@ HAL_StatusTypeDef TwoBoard_Init(TwoBoard_HandleTypeDef *handle,
   filter.FilterActivation = ENABLE;
   filter.FilterIdHigh = filter.FilterIdLow = rxID << 5;
   filter.FilterMaskIdHigh = filter.FilterMaskIdLow = rxID << 5;
+  if (config->Role == TWO_BOARD_LOWER)
+  {
+    filter.FilterMaskIdHigh = TWO_BOARD_FOLD_STATUS_ID << 5;
+    filter.FilterMaskIdLow = TWO_BOARD_FOLD_DIAG_ID << 5;
+  }
   HAL_StatusTypeDef status = HAL_CAN_ConfigFilter(config->CAN, &filter);
   if (status != HAL_OK) return status;
   status = HAL_CAN_Start(config->CAN);
@@ -117,16 +126,54 @@ bool TwoBoard_ReadCommand(const TwoBoard_HandleTypeDef *handle,
   return true;
 }
 
+/** @brief 复制只读状态，超时时分别清除有效位。诊断帧不刷新控制心跳。 */
+void TwoBoard_ReadFoldTelemetry(const TwoBoard_HandleTypeDef *handle, TwoBoard_FoldTelemetryTypeDef *out)
+{
+  if (out == NULL) return;
+  *out = (TwoBoard_FoldTelemetryTypeDef){0};
+  if (handle == NULL || handle->Init.Role != TWO_BOARD_LOWER) return;
+  *out = handle->FoldTelemetry;
+  uint32_t now = HAL_GetTick();
+  out->StatusValid &= now - out->StatusTick < TWO_BOARD_FOLD_STATUS_MS;
+  out->DiagnosticValid &= now - out->DiagnosticTick < TWO_BOARD_FOLD_DIAG_MS;
+}
+
+static float UnpackMilli(const uint8_t *data)
+{
+  return (int16_t)((uint16_t)data[0] | ((uint16_t)data[1] << 8)) * 0.001f;
+}
+
 static bool Receive(TwoBoard_HandleTypeDef *handle, const CAN_RxHeaderTypeDef *header,
                     const uint8_t data[8])
 {
-  uint32_t expected = handle->Init.Role == TWO_BOARD_LOWER ?
-                      TWO_BOARD_STATUS_ID : TWO_BOARD_CONTROL_ID;
-  if (header->IDE != CAN_ID_STD || header->RTR != CAN_RTR_DATA ||
-      header->DLC != 8U || header->StdId != expected || data[0] != TWO_BOARD_VERSION)
+  if (header->IDE != CAN_ID_STD || header->RTR != CAN_RTR_DATA || header->DLC != 8U) return false;
+  TwoBoard_FoldTelemetryTypeDef *fold = &handle->FoldTelemetry;
+  if (handle->Init.Role == TWO_BOARD_LOWER && header->StdId == TWO_BOARD_FOLD_STATUS_ID)
   {
-    return false;
+    if (data[0] > 5U) return false;
+    fold->Phase = data[0];
+    fold->Flags = data[1];
+    fold->MeasuredRad = UnpackMilli(data + 2);
+    fold->TargetRad = UnpackMilli(data + 4);
+    fold->VelocityRadps = UnpackMilli(data + 6);
+    fold->StatusValid = true;
+    fold->StatusTick = HAL_GetTick();
+    return true;
   }
+  if (handle->Init.Role == TWO_BOARD_LOWER && header->StdId == TWO_BOARD_FOLD_DIAG_ID)
+  {
+    fold->BusReceived = (uint16_t)data[0] | ((uint16_t)data[1] << 8);
+    fold->BusLastID = (uint16_t)data[2] | ((uint16_t)data[3] << 8);
+    fold->BusLastData0 = data[4];
+    fold->BusLastData1 = data[5];
+    fold->BusEsr = data[6];
+    fold->Fault = data[7];
+    fold->DiagnosticValid = true;
+    fold->DiagnosticTick = HAL_GetTick();
+    return true;
+  }
+  uint32_t expected = handle->Init.Role == TWO_BOARD_LOWER ? TWO_BOARD_STATUS_ID : TWO_BOARD_CONTROL_ID;
+  if (header->StdId != expected || data[0] != TWO_BOARD_VERSION) return false;
   if (handle->Init.Role == TWO_BOARD_UPPER)
   {
     TwoBoard_CommandTypeDef command = {

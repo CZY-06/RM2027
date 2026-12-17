@@ -1,6 +1,8 @@
 #include "BMI088.h"
 #include "Imu_Heading.h"
 #include "Classic/Chassis_Heading.h"
+#include "Classic/Chassis_Brake.h"
+#include "Rate_Step_Test.h"
 
 #include <assert.h>
 #include <math.h>
@@ -296,7 +298,7 @@ static void TestHeadingController(void)
     assert(heading.Branch == CHASSIS_HEADING_MANUAL);
     assert(fabsf(heading.TargetHeadingRad - 1.2f) < 1e-6f);
     assert(fabsf(heading.TargetRateRadps - 2.0f) < 1e-6f);
-    assert(fabsf(command - 2.8f) < 0.02f); /* 2.0 前馈 + 0.8 × (2.0 - 1.0)。 */
+    assert(fabsf(command - 3.0f) < 0.03f); /* 2.0 前馈 + 1.0 × (2.0 - 1.0)。 */
 
     /* 松杆：以当前位置为新保持目标，不跳回旧航向。 */
     uint32_t recaptures = heading.Recaptures;
@@ -354,6 +356,68 @@ static void TestHeadingController(void)
     puts("Chassis heading: capture/hold, shortest wrap, manual/spin, fallback, rate loop, limits PASS");
 }
 
+/** @brief 校验松杆制动的方向、限流、连续低速窗口、超时和失权撤销。 */
+static void TestReleaseBrake(void)
+{
+    Chassis_BrakeTypeDef brake = {0};
+    int16_t rpm[4] = {1600, -1600, 80, -81};
+    assert(!Chassis_BrakeUpdate(&brake, false, rpm, 0U));
+    assert(Chassis_BrakeUpdate(&brake, true, rpm, 5U));
+    assert(Chassis_BrakeCurrent(rpm[0]) == -6000.0f && Chassis_BrakeCurrent(rpm[1]) == 6000.0f);
+    assert(Chassis_BrakeCurrent(80) == -320.0f && Chassis_BrakeCurrent(0) == 0.0f);
+    rpm[0] = rpm[1] = rpm[3] = 80;
+    assert(Chassis_BrakeUpdate(&brake, true, rpm, 10U));
+    assert(Chassis_BrakeUpdate(&brake, true, rpm, 89U));
+    rpm[1] = -81;
+    assert(Chassis_BrakeUpdate(&brake, true, rpm, 90U));
+    rpm[1] = -80;
+    assert(Chassis_BrakeUpdate(&brake, true, rpm, 91U));
+    assert(!Chassis_BrakeUpdate(&brake, true, rpm, 171U));
+    rpm[0] = 100;
+    assert(Chassis_BrakeUpdate(&brake, true, rpm, 180U));
+    assert(!Chassis_BrakeUpdate(&brake, false, rpm, 181U));
+    assert(Chassis_BrakeUpdate(&brake, true, rpm, 200U));
+    assert(!Chassis_BrakeUpdate(&brake, true, rpm, 2200U));
+    puts("Chassis brake: polarity, limit, low-speed dwell, cancellation and timeout PASS");
+}
+
+static void TestRateStep(void)
+{
+    float turn;
+    assert(!RateStepTest_Poll(0U, true, false, &turn));
+    assert(RateStepTest_Poll(0U, true, true, &turn) && turn == 0.0f);
+    const float steps[] = {0.15f, -0.15f, 0.375f, -0.375f, 0.75f, -0.75f};
+    for (unsigned i = 0; i < 6U; ++i)
+    {
+      uint32_t start = 500U + 2000U * i;
+      assert(RateStepTest_Poll(start, false, true, &turn) && turn == steps[i]);
+      assert(RateStepTest_Poll(start + 1000U, false, true, &turn) && turn == 0.0f);
+    }
+    assert(!RateStepTest_Poll(12500U, false, true, &turn) && turn == 0.0f);
+    assert(RateStepTest_Poll(13000U, true, true, &turn));
+    assert(!RateStepTest_Poll(13100U, false, false, &turn));
+}
+
+static void TestFullHeadingTune(void)
+{
+    HeadingTune_OutputTypeDef out;
+    assert(!HeadingTune_Poll(0U, 'T', false, false, &out));
+    assert(HeadingTune_Poll(0U, 'T', true, false, &out) && out.Forward == 0.0f);
+    assert(HeadingTune_Poll(500U, 'H', true, false, &out) && out.Forward == 0.35f);
+    assert(HeadingTune_Poll(4000U, 0U, true, false, &out) && out.Forward == -0.35f);
+    assert(HeadingTune_Poll(7500U, 0U, true, false, &out) && out.Forward == 0.75f);
+    assert(!HeadingTune_Poll(17000U, 0U, true, false, &out));
+    assert(HeadingTune_Poll(20000U, 'H', true, false, &out));
+    assert(HeadingTune_Poll(23500U, 0U, true, false, &out) && out.Turn == 0.15f);
+    assert(HeadingTune_Poll(26100U, 0U, true, false, &out) && out.Turn == -0.15f);
+    assert(HeadingTune_Poll(29100U, 0U, true, true, &out) && out.HeadingStepRad == 0.15f);
+    assert(HeadingTune_Poll(29110U, 0U, true, true, &out) && out.HeadingStepRad == 0.0f);
+    assert(HeadingTune_Poll(31400U, 0U, true, true, &out) && out.HeadingStepRad == -0.30f);
+    assert(!HeadingTune_Poll(31410U, 0U, false, true, &out));
+    assert(out.Forward == 0.0f && out.Turn == 0.0f && out.HeadingStepRad == 0.0f);
+    puts("Chassis tuning: wheel/heading sequence, mutual exclusion, cancellation PASS");
+}
+
 int main(void)
 {
     TestDriver();
@@ -361,5 +425,8 @@ int main(void)
     TestIndependentIMU();
     TestIndependentPoll();
     TestHeadingController();
+    TestReleaseBrake();
+    TestRateStep();
+    TestFullHeadingTune();
     return 0;
 }

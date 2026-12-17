@@ -27,12 +27,12 @@ void Chassis_Heading_StructInit(Chassis_Heading_Config *config)
     return;
   }
   *config = (Chassis_Heading_Config){
-    .AngleKp = 2.0f,
-    .AngleKi = 0.30f,
+    .AngleKp = 3.5f,
+    .AngleKi = 0.15f,
     .AngleKd = 0.0f,
     .AngleOutputLimit = 2.0f,
     .AngleIntegralLimit = 0.50f,
-    .RateKp = 0.80f,
+    .RateKp = 1.0f,
     .RateKi = 2.0f,
     .RateKd = 0.0f,
     .RateOutputLimit = 6.0f,

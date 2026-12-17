@@ -7,6 +7,7 @@
 #include "Remote_Control/OperatingMode.h"
 #include "Gimbal/Yaw_Axis.h"
 #include "Board_Config.h"
+#include "Board/LowerBoard.h"
 #include "can.h"
 #include <stdio.h>
 
@@ -33,7 +34,7 @@ void ClassicDiagnostics_Poll(void)
   int rx = rc.Protocol == RC_ET08 ? rc.Input.ET08.RightX : rc.Input.DT7.RightX;
   int count = snprintf(line, sizeof(line),
       "%s online=%u good=%lu bad=%lu uartErr=%lu lost=%lu fs=%u "
-      "LX=%d LY=%d RX=%d CAN=0x%02X armed=%u src=%u vx_mm_s=%d "
+      "LX=%d LY=%d RX=%d CAN=0x%02X armed=%u src=%u brake=%u vx_mm_s=%d "
       "key=%u rxKey=%u keyWait=%u stop=%u keyRx=%lu keyErr=%lu "
       "age_ms=%lu disarm=%lu why=0x%02X queued=%lu txFail=%lu "
       "txOK=%lu arbLost=%lu busErr=%lu targetRPM=[%d,%d,%d,%d] "
@@ -43,7 +44,7 @@ void ClassicDiagnostics_Poll(void)
       (unsigned long)rc.GoodFrames, (unsigned long)rc.BadFrames,
       (unsigned long)rc.UartErrors, (unsigned long)rc.LostFrames,
       (unsigned)rc.Failsafe, lx, ly, rx, (unsigned)classic_status.OnlineMask,
-      (unsigned)classic_status.RemoteArmed, (unsigned)classic_status.Source,
+      (unsigned)classic_status.RemoteArmed, (unsigned)classic_status.Source, (unsigned)classic_status.Braking,
       (int)(classic_status.ForwardMps * 1000.0f),
       (unsigned)classic_status.KeyboardKey, (unsigned)classic_status.KeyboardLastRx,
       (unsigned)classic_status.KeyboardWaitingForRelease, (unsigned)classic_status.Stopping,
@@ -94,6 +95,18 @@ void ClassicDiagnostics_Poll(void)
                      LowerControl_Read()->FeedCount, LowerControl_Read()->FeedSequence);
     if (n < 0 || (size_t)n >= sizeof(line) - (size_t)count) return;
     count += n;
+#if defined(RM2027_GIMBAL_RC_BRIDGE)
+    TwoBoard_FoldTelemetryTypeDef fold;
+    LowerBoard_ReadFoldTelemetry(&fold);
+    n = snprintf(line + count, sizeof(line) - (size_t)count,
+        "FOLD status_ok=%u diag_ok=%u phase=%u flags=0x%02X angle=%.3f target=%.3f "
+        "velocity=%.3f fault=0x%02X bus_rx=%u last_id=0x%03X esr8=%02X\r\n",
+        fold.StatusValid, fold.DiagnosticValid, fold.Phase, fold.Flags, (double)fold.MeasuredRad,
+        (double)fold.TargetRad, (double)fold.VelocityRadps, fold.Fault, fold.BusReceived,
+        fold.BusLastID, fold.BusEsr);
+    if (n < 0 || (size_t)n >= sizeof(line) - (size_t)count) return;
+    count += n;
+#endif
 #if defined(RM2027_CHASSIS_HEADING)
     n = snprintf(line + count, sizeof(line) - (size_t)count,
         "HEAD branch=%u imuReady=%u cal=%u fallback=%u accId=0x%02X gyroId=0x%02X devErr=0x%lX "

@@ -180,7 +180,8 @@ int main(void)
     float ramp = pitchTargetRaw * 25.0f / 65535.0f - 12.5f;
     assert(ramp > beforeLead && ramp - beforeLead < 0.22f);
     for (unsigned i = 0U; i < 100U; ++i) Step(1U, config.RaisedRad + 0.08f, 0.0f, true);
-    assert(fabsf(pitchTargetRaw * 25.0f / 65535.0f - 12.5f + 2.8033f) < 0.003f);
+    float expectedPitch = -3.756f + 0.08f * (-2.8033f + 3.756f) / (-1.0935f + 2.040f);
+    assert(fabsf(pitchTargetRaw * 25.0f / 65535.0f - 12.5f - expectedPitch) < 0.003f);
     Step(2U, config.RaisedRad + 0.08f, 0.0f, true);
     assert(specialFrames == beforeSwitch && FoldAngle_TestPhase() == PHASE_RUN);
 

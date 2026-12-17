@@ -80,6 +80,12 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *can)
   }
 }
 
+/** @brief 向下板串口诊断提供最近的颈部状态，过期标志由 CAN1 模块给出。 */
+void LowerBoard_ReadFoldTelemetry(TwoBoard_FoldTelemetryTypeDef *out)
+{
+  TwoBoard_ReadFoldTelemetry(&lowerLink, out);
+}
+
 void LowerBoard_Poll(void)
 {
   RemoteControlTest_InputTypeDef input;

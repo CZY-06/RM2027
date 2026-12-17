@@ -19,6 +19,18 @@ static char mouseFrame[24];
 static unsigned mouseLength;
 static bool mouseReceiving;
 
+#if defined(RM2027_PID_TUNE_DIAG)
+static uint8_t tuneKey;
+
+/** @brief 取走本轮独立调试环境的串口阶跃键。 */
+uint8_t LowerControl_TakeTuneKey(void)
+{
+  uint8_t requested = tuneKey;
+  tuneKey = 0U;
+  return requested;
+}
+#endif
+
 const Lower_ControlTypeDef *LowerControl_Read(void) { return &control; }
 Lower_ModeTypeDef LowerMode_Get(void) { return mode; }
 
@@ -125,6 +137,17 @@ static void PollKeyboard(uint32_t now)
     wheelRequest = false;
     return;
   }
+#if defined(RM2027_PID_TUNE_DIAG)
+  bool tuneRequested = key == 'R';
+#if defined(RM2027_HEADING_TUNE)
+  tuneRequested |= key == 'T' || key == 'H';
+#endif
+  if (tuneRequested && control.Source == CONTROL_RADIO && control.Ready && !control.Stop)
+  {
+    tuneKey = key;
+    return;
+  }
+#endif
   /* 遥控驾驶忽略普通键鼠字节，急停和释放键已优先处理。 */
   if (control.Source != CONTROL_KEYBOARD || control.Stop) return;
   if (key == '@' || mouseReceiving)

@@ -67,13 +67,13 @@ heading=... targetHeading=... recapture=... fault=... scale=... sat=...
 
 | 项目 | 旧值 | 新值 | 说明 |
 | --- | --- | --- | --- |
-| `TARGET_MPS` | 1.00 m/s | 1.20 m/s | 平移满杆首轮放宽候选，待实车轮速/电流确认 |
+| `TARGET_MPS` | 1.20 m/s | 3.80 m/s | 满杆给定，地面车速和母线电压待实测 |
 | `TARGET_MANUAL_YAW_RADPS` | 与自转共用 3.00 rad/s | 4.00 rad/s | 手动转向独立配置 |
 | `TARGET_SPIN_RADPS` | 3.00 rad/s | 3.00 rad/s | 小陀螺保持旧值 |
 | `CLASSIC_MAX_TARGET_RPM` | 无 | 6500 rpm | 四轮目标超过时统一等比缩放并记录 `sat/scale` |
 | `CurrentLimit` | 10000 | 10000 | 未确认是瓶颈，保留原值；日志记录 `iLim` 触顶周期 |
 
-航向控制器默认参数在 `Extern/Classic/Chassis_Heading.c`：外环 `Kp=2.0, Ki=0.30, 输出限幅 2.0 rad/s`；中环 `Kp=0.80, Ki=2.0, 前馈=目标角速度, 输出限幅 6.0 rad/s`。
+航向控制器默认参数在 `Extern/Classic/Chassis_Heading.c`：外环 `Kp=3.5, Ki=0.15, 输出限幅 2.0 rad/s`；中环 `Kp=1.0, Ki=2.0, 前馈=目标角速度, 输出限幅 6.0 rad/s`。
 
 ## 4. 限制
 

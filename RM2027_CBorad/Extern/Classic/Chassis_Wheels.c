@@ -9,6 +9,10 @@
 #include "OmniWheel.h"
 #include "Remote_Control_test.h"
 #include "Chassis_SpeedControl.h"
+#include "Chassis_Brake.h"
+#if defined(RM2027_PID_TUNE_DIAG)
+#include "Rate_Step_Test.h"
+#endif
 #include "Common/CAN_Tx.h"
 #if defined(RM2027_CHASSIS_HEADING)
 #include "Imu_Heading.h"
@@ -21,8 +25,7 @@
 #define CONTROL_MS      10U               /*!< 底盘轮速控制的最短更新间隔（ms）。 */
 #define MAX_AGE_MS      50U               /*!< 轮速反馈及控制更新间隔的有效时限（ms）。 */
 #define RUN_MS         500U     /* 单轮诊断持续时间，四轮驾驶按持续输入运行。 */
-/* 底盘速度给定：平移 1.00→1.20 m/s，手动转向 3.00→4.00 rad/s；小陀螺保持 3.00 rad/s。 */
-#define TARGET_MPS       1.20f  /* 键盘平移速度及遥控器满杆平移速度，m/s。 */
+#define TARGET_MPS       3.80f  /*!< 键盘平移速度及遥控器满杆平移速度，m/s。 */
 #define TARGET_MANUAL_YAW_RADPS 4.00f /* 键盘/遥控手动满杆旋转速度，rad/s。 */
 #define TARGET_SPIN_RADPS 3.00f /* B 上位小陀螺固定自转给定，rad/s。 */
 #define CLASSIC_MAX_TARGET_RPM 6500.0f /* 四轮目标转子转速软件上限，超出时统一等比缩放。 */
@@ -46,6 +49,7 @@ static uint32_t startTick;
 static TestCAN_TxTypeDef wheelTx;
 static uint8_t txTracked;
 static uint8_t stopPending;
+static Chassis_BrakeTypeDef brake;
 #if defined(RM2027_CHASSIS_HEADING)
 static Imu_Heading_Handle imuHeading;
 static Chassis_Heading_Handle headingControl;
@@ -361,6 +365,26 @@ void Classic_TestPoll(void)
       }
     }
   }
+#if defined(RM2027_PID_TUNE_DIAG)
+  bool centred = !control->Spin && control->Forward == 0.0f && control->Left == 0.0f &&
+      control->Turn == 0.0f && rc.Pitch == 0.0f;
+  bool canTest = !halt && !classic_status.Stopping && !brake.Active && rcOnline &&
+      control->Source == CONTROL_RADIO && classic_status.RemoteArmed && centred &&
+      headingInitialized && imuInitialized && Imu_Heading_IsHealthy(&imuHeading);
+  HeadingTune_OutputTypeDef tune;
+  bool rateTest = HeadingTune_Poll(now, LowerControl_TakeTuneKey(), canTest,
+      headingControl.Branch == CHASSIS_HEADING_HOLD, &tune);
+  if (rateTest)
+  {
+    source = CLASSIC_REMOTE;
+    velocity = (ChassisVelocity_TypeDef){tune.Forward * TARGET_MPS, 0.0f, tune.Turn * TARGET_MANUAL_YAW_RADPS};
+  }
+#endif
+  /* 松杆时保留遥控来源用来发送制动帧，失权或失联直接进入零电流路径。 */
+  bool allowBrake = previous == CLASSIC_REMOTE && source == CLASSIC_IDLE &&
+      classic_status.RemoteArmed && rcOnline && !halt && !classic_status.Stopping;
+  if (Chassis_BrakeUpdate(&brake, allowBrake, rpm, now)) source = CLASSIC_REMOTE;
+  classic_status.Braking = brake.Active;
   if (previous != CLASSIC_IDLE && source == CLASSIC_IDLE)
   {
     classic_status.Stopping = 1U;
@@ -378,13 +402,21 @@ void Classic_TestPoll(void)
     /* 只记录 IMU 与诊断，保持原有开环遥控底盘控制，不进入航向闭环。 */
     bool headingActive = false;
 #else
-    bool headingActive = !halt && !classic_status.Stopping &&
+    bool headingActive = !halt && !classic_status.Stopping && !brake.Active &&
         (source == CLASSIC_REMOTE || source == CLASSIC_KEYBOARD);
 #endif
     if (headingActive)
     {
+      float manualTurn = control->Turn;
+#if defined(RM2027_PID_TUNE_DIAG)
+      if (rateTest)
+      {
+        manualTurn = tune.Turn;
+        headingControl.TargetHeadingRad += tune.HeadingStepRad;
+      }
+#endif
       velocity.YawRadps = Chassis_Heading_Update(&headingControl, true, control->Spin,
-          control->Turn, intentYaw, imuHealthy, imuHeading.Status.HeadingRad,
+          manualTurn, intentYaw, imuHealthy, imuHeading.Status.HeadingRad,
           imuHeading.Status.YawRateRadps, elapsed * 0.001f);
     }
     else
@@ -491,7 +523,12 @@ void Classic_TestPoll(void)
     {
       if (!group && classic_status.ActiveID != i + 1U) continue;
       float given;
-      if (group)
+      if (brake.Active)
+      {
+        Chassis_SpeedControl_Reset(&speedControllers[i]);
+        given = Chassis_BrakeCurrent(rpm[i]);
+      }
+      else if (group)
       {
         /* 每个轮子使用独立 PI 状态。 */
         given = Chassis_SpeedControl_Update(&speedControllers[i], targetRPM[i], rpm[i], elapsed * 0.001f);

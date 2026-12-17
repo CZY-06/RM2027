@@ -110,6 +110,14 @@ static float neckStart, neckReference, pitchSetpoint, pitchReferenceError;
 static uint32_t neckProgressTick, pitchProgressTick, pitchCommandTick;
 static bool pitchReleased, pitchWatching;
 
+/** @brief 按两个水平标定点，将颈部实测角映射为下巴水平目标（rad）。 */
+static float HorizontalPitchForNeck(float neckRad)
+{
+  const float slope = (UPPER_PITCH_HORIZONTAL_RAD - UPPER_PITCH_FOLD_HORIZONTAL_RAD) /
+                      (UPPER_NECK_RAISED_RAD - UPPER_NECK_FOLD_CALIBRATION_RAD);
+  return UPPER_PITCH_FOLD_HORIZONTAL_RAD + slope * (neckRad - UPPER_NECK_FOLD_CALIBRATION_RAD);
+}
+
 static void StartLevelMotion(float pitchMeasured, uint32_t now)
 {
   neckStart = neckReference = measured;
@@ -140,7 +148,7 @@ static bool LevelFault(float pitchMeasured, uint32_t now)
     return now - neckProgressTick >= LEVEL_PROGRESS_MS;
   }
   pitchReleased = true;
-  float goal = action == FOLD_CLOSED ? UPPER_PITCH_FOLD_HORIZONTAL_RAD : UPPER_PITCH_HORIZONTAL_RAD;
+  float goal = HorizontalPitchForNeck(measured);
   float error = fabsf(goal - pitchMeasured);
   if (error <= settings.PositionTolerance)
   {
@@ -515,6 +523,7 @@ void FoldAngle_Poll(void)
   }
   uint32_t irq = __get_PRIMASK();
   __disable_irq();
+  now = HAL_GetTick();  /* 与接收时间戳一起快照，避免刚到达的帧被判过期。 */
   DM_MITRangeTypeDef limits = range;
   bool fresh = feedbackCount && now - feedbackTick < FEEDBACK_TIMEOUT_MS;
   uint8_t state = motorState;
@@ -784,7 +793,7 @@ void FoldAngle_Poll(void)
     float pitchTarget = pitchSetpoint;
     if (pitchReleased)
     {
-      float goal = action == FOLD_CLOSED ? UPPER_PITCH_FOLD_HORIZONTAL_RAD : UPPER_PITCH_HORIZONTAL_RAD;
+      float goal = HorizontalPitchForNeck(measured);
       float step = LEVEL_PITCH_RATE_RADPS * fminf((now - pitchCommandTick) * 0.001f, 0.02f);
       pitchTarget += fminf(step, fmaxf(-step, goal - pitchTarget));
     }
