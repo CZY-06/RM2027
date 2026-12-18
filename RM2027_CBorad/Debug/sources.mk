@@ -32,6 +32,7 @@ Core/Startup \
 Drivers/STM32F4xx_HAL_Driver/Src \
 Extern/Classic \
 Extern/Common \
+Extern/FreeRTOS_Task_Manager \
 Extern/Gimbal \
 Extern/Shoot \
 Letter \

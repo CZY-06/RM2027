@@ -25,31 +25,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include "Board_Config.h"
-#ifdef CAN_AUTOBOOT
-#include "auto_boot.h"
-#endif
-#if defined(RM2027_IMU_DIAG)
-#include "Imu_Diagnostic.h"
-#elif defined(RM2027_FOLD_ANGLE_TEST)
-#include "Fold_Angle_Test.h"
-#if defined(RM2027_UPPER_TRANSPORT)
-#include "Upper_Transport.h"
-#endif
-#endif
-#if defined(RM2027_GIMBAL_RELAY)
-#include "Gimbal_Relay.h"
-#endif
-#if RM2027_BOARD_ROLE == RM2027_ROLE_LOWER
-#include "Board/LowerBoard.h"
-#else
-#include "Board/UpperBoard.h"
-#if defined(RM2027_FOLD_OBSERVE_TEST)
-#include "Gimbal/Gimbal_App.h"
-#elif defined(RM2027_SHOOT_TEST)
-#include "Shoot_Observe.h"
-#endif
-#endif
+#include "FreeRTOS_Task_Manager/Process_Manager.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -78,6 +54,20 @@ const osThreadAttr_t defaultTask_attributes = {
   .stack_size = 1024 * 4,
   .priority = (osPriority_t) osPriorityNormal,
 };
+/* Definitions for DiagnosticsTask */
+osThreadId_t DiagnosticsTaskHandle;
+const osThreadAttr_t DiagnosticsTask_attributes = {
+  .name = "DiagnosticsTask",
+  .stack_size = 768 * 4,
+  .priority = (osPriority_t) osPriorityBelowNormal,
+};
+/* Definitions for ControlTask */
+osThreadId_t ControlTaskHandle;
+const osThreadAttr_t ControlTask_attributes = {
+  .name = "ControlTask",
+  .stack_size = 1024 * 4,
+  .priority = (osPriority_t) osPriorityAboveNormal,
+};
 
 /* Private function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN FunctionPrototypes */
@@ -85,6 +75,8 @@ const osThreadAttr_t defaultTask_attributes = {
 /* USER CODE END FunctionPrototypes */
 
 void StartDefaultTask(void *argument);
+void StartDiagnosticsTask(void *argument);
+void StartControlTask(void *argument);
 
 void MX_FREERTOS_Init(void); /* (MISRA C 2004 rule 8.1) */
 
@@ -118,6 +110,12 @@ void MX_FREERTOS_Init(void) {
   /* creation of defaultTask */
   defaultTaskHandle = osThreadNew(StartDefaultTask, NULL, &defaultTask_attributes);
 
+  /* creation of DiagnosticsTask */
+  DiagnosticsTaskHandle = osThreadNew(StartDiagnosticsTask, NULL, &DiagnosticsTask_attributes);
+
+  /* creation of ControlTask */
+  ControlTaskHandle = osThreadNew(StartControlTask, NULL, &ControlTask_attributes);
+
   /* USER CODE BEGIN RTOS_THREADS */
   if (defaultTaskHandle == NULL) Error_Handler();
   /* USER CODE END RTOS_THREADS */
@@ -138,40 +136,44 @@ void MX_FREERTOS_Init(void) {
 void StartDefaultTask(void *argument)
 {
   /* USER CODE BEGIN StartDefaultTask */
-  (void)argument;
-  /* USART1 逐字节轮询。持续执行并与空闲任务共享优先级，允许更高优先级任务抢占。 */
-  vTaskPrioritySet(NULL, tskIDLE_PRIORITY);
-  for (;;)
-  {
-#ifdef CAN_AUTOBOOT
-    AutoBoot_Poll();
-#endif
-#if defined(RM2027_IMU_DIAG)
-    ImuDiagnostic_Poll();
-#elif defined(RM2027_FOLD_ANGLE_TEST)
-    FoldAngle_Poll();
-#if defined(RM2027_UPPER_TRANSPORT)
-    UpperTransport_Poll();
-#endif
-#elif defined(RM2027_GIMBAL_RELAY)
-#if RM2027_BOARD_ROLE == RM2027_ROLE_UPPER
-    GimbalApp_Poll(false);
-#endif
-    GimbalRelay_Poll();
-#elif RM2027_BOARD_ROLE == RM2027_ROLE_LOWER
-    LowerBoard_Poll();
-#else
-#if !defined(RM2027_FOLD_OBSERVE_TEST)
-    UpperBoard_Poll();
-#endif
-#if defined(RM2027_FOLD_OBSERVE_TEST)
-    GimbalApp_Poll(false);
-#elif defined(RM2027_SHOOT_TEST)
-    ShootObserve_Poll();
-#endif
-#endif
-  }
+  Process_Manager_DefaultTask(argument);
   /* USER CODE END StartDefaultTask */
+}
+
+/* USER CODE BEGIN Header_StartDiagnosticsTask */
+/**
+* @brief Function implementing the DiagnosticsTack thread.
+* @param argument: Not used
+* @retval None
+*/
+/* USER CODE END Header_StartDiagnosticsTask */
+void StartDiagnosticsTask(void *argument)
+{
+  /* USER CODE BEGIN StartDiagnosticsTask */
+  /* Infinite loop */
+  for(;;)
+  {
+    osDelay(1);
+  }
+  /* USER CODE END StartDiagnosticsTask */
+}
+
+/* USER CODE BEGIN Header_StartControlTask */
+/**
+* @brief Function implementing the ControlTask thread.
+* @param argument: Not used
+* @retval None
+*/
+/* USER CODE END Header_StartControlTask */
+void StartControlTask(void *argument)
+{
+  /* USER CODE BEGIN StartControlTask */
+  /* Infinite loop */
+  for(;;)
+  {
+    osDelay(1);
+  }
+  /* USER CODE END StartControlTask */
 }
 
 /* Private application code --------------------------------------------------*/

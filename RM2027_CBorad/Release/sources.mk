@@ -22,13 +22,27 @@ C_DEPS :=
 
 # Every subdirectory with source files must be described here
 SUBDIRS := \
-Chassis_Control \
+Applacation/Board \
+Applacation/Classic \
+Applacation/Gimbal \
+Applacation/Remote_Control \
+Applacation/Shoot \
 Core/Src \
 Core/Startup \
 Drivers/STM32F4xx_HAL_Driver/Src \
+Extern/Classic \
+Extern/Common \
+Extern/FreeRTOS_Task_Manager \
+Extern/Gimbal \
+Extern/Shoot \
+Letter \
+Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 \
+Middlewares/Third_Party/FreeRTOS/Source \
+Middlewares/Third_Party/FreeRTOS/Source/portable/GCC/ARM_CM4F \
+Middlewares/Third_Party/FreeRTOS/Source/portable/MemMang \
 Motor_Drivers \
 PID \
 RC_Control_Computation \
-Test/Classic_test \
+TWO_Borad_Connect \
 Wheel_kinematics \
 

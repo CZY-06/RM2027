@@ -42,6 +42,7 @@
 "./Extern/Classic/Chassis_SpeedControl.o"
 "./Extern/Classic/Chassis_Wheels.o"
 "./Extern/Common/CAN_Tx.o"
+"./Extern/FreeRTOS_Task_Manager/Process_Manager.o"
 "./Extern/Gimbal/Yaw_Axis.o"
 "./Extern/Shoot/Friction_Wheels.o"
 "./Extern/Shoot/Transport_Disc.o"

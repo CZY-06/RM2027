@@ -21,6 +21,7 @@ RM := rm -rf
 -include Letter/subdir.mk
 -include Extern/Shoot/subdir.mk
 -include Extern/Gimbal/subdir.mk
+-include Extern/FreeRTOS_Task_Manager/subdir.mk
 -include Extern/Common/subdir.mk
 -include Extern/Classic/subdir.mk
 -include Drivers/STM32F4xx_HAL_Driver/Src/subdir.mk

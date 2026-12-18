@@ -7,4 +7,4 @@
 ../Applacation/Remote_Control/OperatingMode.c:65:13:ReleaseControl	1
 ../Applacation/Remote_Control/OperatingMode.c:77:13:ParseMouse	17
 ../Applacation/Remote_Control/OperatingMode.c:113:13:PollKeyboard	21
-../Applacation/Remote_Control/OperatingMode.c:184:6:LowerMode_Poll	66
+../Applacation/Remote_Control/OperatingMode.c:184:6:LowerMode_Poll	65

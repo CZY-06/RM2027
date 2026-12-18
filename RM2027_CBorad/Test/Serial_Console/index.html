@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11191b">
+  <title>RM 测试台 · 串口面板</title>
+  <style>
+    :root{color-scheme:dark;--bg:#11191b;--panel:#192326;--raised:#202d30;--line:#354548;--text:#edf3f0;--muted:#9aaba7;--accent:#92e4c1;--ink:#10231a;--warn:#f5c66d;--error:#ff887c;--mono:"IBM Plex Mono","Cascadia Code","DejaVu Sans Mono",monospace;--sans:Inter,"Noto Sans CJK SC","Microsoft YaHei",sans-serif;font-family:var(--sans);background:var(--bg);color:var(--text);font-synthesis:none}*{box-sizing:border-box}body{margin:0;min-height:100vh}button,input,select{font:inherit;color:inherit}button{min-height:39px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--raised);cursor:pointer}button:hover:not(:disabled){border-color:var(--accent)}button:disabled{opacity:.45;cursor:not-allowed}button.primary{background:var(--accent);color:var(--ink);border-color:var(--accent);font-weight:700}button.quiet{background:transparent}input,select{min-height:39px;padding:0 11px;border:1px solid var(--line);border-radius:8px;background:#121a1c}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.shell{max-width:1480px;margin:auto;padding:25px clamp(14px,3vw,40px) 34px}header{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:20px}.brand{display:flex;align-items:center;gap:12px}.mark{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:var(--accent);color:var(--ink);font-weight:800;letter-spacing:-.08em}h1{margin:0;font-size:18px;letter-spacing:-.025em}.subtitle{margin-top:4px;color:var(--muted);font-size:12px}.connection{display:flex;align-items:center;gap:9px;color:var(--muted);font:12px var(--mono)}.led{width:8px;height:8px;border-radius:50%;background:#64716d}.led.on{background:var(--accent);box-shadow:0 0 13px #92e4c188}.actions{display:flex;gap:8px}.setup{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:15px;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:11px}.setup label,.field-label{color:var(--muted);font-size:12px}.setup select{min-width:112px}.spacer{flex:1}.layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,.82fr);gap:15px;align-items:start}.column{display:grid;gap:15px}.panel{min-width:0;overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:11px}.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;border-bottom:1px solid var(--line)}h2{margin:0;font-size:13px;font-weight:650}.meta{color:var(--muted);font:11px var(--mono)}.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line)}.card{min-height:96px;padding:13px 15px;background:var(--panel)}.card-top{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:11px}.kind{color:var(--accent);font:11px var(--mono)}.value{margin-top:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:14px var(--mono)}.detail{margin-top:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font:10px var(--mono)}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:10px 11px;border-bottom:1px solid var(--line)}.filters{display:flex;flex-wrap:wrap;gap:5px}.filter{min-height:29px;padding:0 8px;color:var(--muted);font-size:11px}.filter.active{border-color:#4c7868;background:#23372f;color:var(--accent)}.search{width:min(205px,42vw);min-height:31px;font-size:12px}.log{height:min(54vh,610px);min-height:300px;overflow:auto;padding:3px 0;font:12px/1.55 var(--mono)}.row{display:grid;grid-template-columns:70px 79px minmax(0,1fr);gap:8px;padding:5px 10px;border-bottom:1px solid #263236}.time{color:#71827e}.tag{color:var(--accent)}.tag.warn{color:var(--warn)}.tag.error{color:var(--error)}.message{min-width:0;overflow-wrap:anywhere;white-space:pre-wrap;color:#d8e1de}.empty{display:grid;place-items:center;min-height:260px;padding:24px;text-align:center;color:var(--muted);font-size:12px;line-height:1.7}.empty strong{display:block;margin-bottom:7px;color:var(--text);font-size:14px;font-weight:600}.body{display:grid;gap:9px;padding:14px}.command-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}.command-row input{min-width:0;font:13px var(--mono)}.hint{color:var(--muted);font-size:11px;line-height:1.55}.divider{height:1px;margin:5px 0;background:var(--line)}.build-command{padding:10px;border-radius:8px;background:#11191b;color:var(--accent);font:11px/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}.copy-row{display:grid;grid-template-columns:1fr 1fr;gap:7px}.copy-row button{font-size:11px}.footnote{margin-top:14px;color:var(--muted);font-size:11px;line-height:1.6}.toast{position:fixed;right:20px;bottom:20px;padding:10px 13px;border:1px solid var(--line);border-radius:8px;background:var(--raised);box-shadow:0 8px 28px #0008;font-size:12px;opacity:0;transform:translateY(8px);transition:.18s;pointer-events:none}.toast.show{opacity:1;transform:none}@media(max-width:900px){.layout{grid-template-columns:1fr}.side{grid-row:1}.log{height:46vh}}@media(max-width:560px){.shell{padding:15px 11px 24px}header{align-items:flex-start}.connection{display:none}.setup .spacer{flex-basis:100%}.cards{grid-template-columns:1fr 1fr}.card{padding:11px}.toolbar{align-items:flex-start;flex-direction:column}.search{width:100%}.row{grid-template-columns:56px 64px minmax(0,1fr);gap:5px;font-size:10px;padding-inline:7px}}
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div class="brand"><div class="mark" aria-hidden="true">RM</div><div><h1>步兵测试台</h1><div class="subtitle">C 板串口 · Classic / Gimbal / Shoot</div></div></div>
+      <div class="connection"><span id="led" class="led"></span><span id="connectionState">未连接</span></div>
+      <div class="actions"><button id="connect" class="primary">连接串口</button><button id="disconnect" class="quiet" disabled>断开</button></div>
+    </header>
+
+    <section class="setup" aria-label="串口设置">
+      <label for="baud">波特率</label><select id="baud"><option>115200</option><option>100000</option><option>57600</option><option>9600</option></select>
+      <label for="ending">发送结束符</label><select id="ending"><option value="\r\n">CRLF</option><option value="\n">LF</option><option value="">无</option></select>
+      <span class="spacer"></span><button id="pause" class="quiet" disabled>暂停显示</button><button id="save" class="quiet" disabled>保存日志</button><button id="clear" class="quiet">清空</button>
+    </section>
+
+    <div class="layout">
+      <main class="column">
+        <section class="panel">
+          <div class="panel-head"><h2>实时状态</h2><span id="lineCount" class="meta">0 行</span></div>
+          <div class="cards">
+            <article class="card"><div class="card-top"><span>遥控 / 底盘</span><span id="tag-classic" class="kind">—</span></div><div id="value-classic" class="value">等待数据</div><div id="detail-classic" class="detail">ET08 / LOWER</div></article>
+            <article class="card"><div class="card-top"><span>航向</span><span id="tag-heading" class="kind">—</span></div><div id="value-heading" class="value">等待数据</div><div id="detail-heading" class="detail">HEAD / TUNE</div></article>
+            <article class="card"><div class="card-top"><span>云台</span><span id="tag-gimbal" class="kind">—</span></div><div id="value-gimbal" class="value">等待数据</div><div id="detail-gimbal" class="detail">FOLD / PITCH</div></article>
+            <article class="card"><div class="card-top"><span>IMU / Shoot / 系统</span><span id="tag-system" class="kind">—</span></div><div id="value-system" class="value">等待数据</div><div id="detail-system" class="detail">IMU / SHOOT / SYS</div></article>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head"><h2>串口日志</h2><span id="byteCount" class="meta">0 B</span></div>
+          <div class="toolbar">
+            <div class="filters" aria-label="日志分类">
+              <button class="filter active" data-filter="all">全部</button><button class="filter" data-filter="classic">Classic</button><button class="filter" data-filter="gimbal">Gimbal</button><button class="filter" data-filter="shoot">Shoot</button><button class="filter" data-filter="system">系统</button>
+            </div>
+            <input id="search" class="search" type="search" placeholder="搜索字段或日志内容" aria-label="搜索日志">
+          </div>
+          <div id="log" class="log" aria-live="polite"><div id="empty" class="empty"><div><strong>连接下板 DAP 的 UART1</strong>数据会按行显示，可筛选、搜索和保存。</div></div></div>
+        </section>
+      </main>
+
+      <aside class="column side">
+        <section class="panel">
+          <div class="panel-head"><h2>发送串口命令</h2><span class="meta">UART1</span></div>
+          <div class="body">
+            <label class="field-label" for="command">命令文本</label>
+            <div class="command-row"><input id="command" placeholder="输入命令后回车" autocomplete="off" disabled><button id="send" class="primary" disabled>发送</button></div>
+            <div class="hint">阶跃、调参等串口命令可能触发运动。先确认测试固件、支撑状态及可用空间。</div>
+            <div class="divider"></div>
+            <div class="filters"><button class="filter quick" data-value="!">! 急停</button><button class="filter quick" data-value="x">x 解除</button><button class="filter quick" data-value="A">A 联动</button><button class="filter quick" data-value="C">C 底盘</button><button class="filter quick" data-value="G">G 云台</button><button class="filter quick" data-value="D">D 拨盘</button></div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head"><h2>测试固件</h2><span class="meta">复制命令到终端</span></div>
+          <div class="body">
+            <label class="field-label" for="target">测试项目</label>
+            <select id="target">
+              <option value="cboard_lower">Classic · 正式下板</option><option value="heading">Classic · 航向联调</option><option value="tune">Classic · T/H/R 调参</option><option value="imu">Classic · IMU 只读</option><option value="gimbal">Gimbal · 折叠/俯仰</option><option value="shoot">Shoot · 上下板测试</option><option value="remote">Remote_Control · 桥接下板</option><option value="cboard_upper">正式上板</option>
+            </select>
+            <div id="commands" class="build-command"></div>
+            <div class="copy-row"><button id="copyBuild">复制编译命令</button><button id="copyUpload">复制烧录命令</button></div>
+            <div class="hint">网页仅复制命令，不会执行构建或烧录。</div>
+          </div>
+        </section>
+      </aside>
+    </div>
+    <div class="footnote">Web Serial 需要支持该 API 的 Chrome/Edge。串口由浏览器独占，连接面板前先断开 VOFA+、PIO Monitor 或其他串口助手。</div>
+  </div>
+  <div id="toast" class="toast" role="status"></div>
+
+  <script>
+    const presets = {
+      cboard_lower: ['pio run -e cboard_lower', 'pio run -e cboard_lower -t upload'],
+      heading: ['pio run -e cboard_heading_debug', 'pio run -e cboard_heading_debug -t upload'],
+      tune: ['pio run -e cboard_heading_tune', 'pio run -e cboard_heading_tune -t upload'],
+      imu: ['pio run -e cboard_imu_diag', 'pio run -e cboard_imu_diag -t upload'],
+      gimbal: ['pio run -c Test/Gimbal/angle_platformio.ini -e cboard_upper', 'pio run -c Test/Gimbal/angle_platformio.ini -e cboard_upper -t upload'],
+      shoot: ['pio run -c Test/Shoot/platformio.ini -e cboard_lower -e cboard_upper', '分别选择目标板并追加 -t upload'],
+      remote: ['pio run -c Test/Remote_Control/platformio.ini', 'pio run -c Test/Remote_Control/platformio.ini -t upload'],
+      cboard_upper: ['pio run -e cboard_upper', 'pio run -e cboard_upper -t upload']
+    };
+    const typeCategory = { SYS:'system', IMU:'system', ET08:'classic', LOWER:'classic', CLASSIC:'classic', HEAD:'classic', TUNE:'classic', FOLD:'gimbal', FOLD_CTL:'gimbal', PITCH:'gimbal', UPPER:'gimbal', SHOOT:'shoot', FRICTION:'shoot' };
+    const state = { port:null, reader:null, reading:false, paused:false, filter:'all', query:'', lines:[], byteCount:0, totalLines:0 };
+    const decoder = new TextDecoder();
+    const encoder = new TextEncoder();
+    let toastTimer;
+
+    function toast(message) {
+      const node = document.getElementById('toast');
+      node.textContent = message;
+      node.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => node.classList.remove('show'), 2200);
+    }
+    function setConnected(connected, label='') {
+      document.getElementById('led').classList.toggle('on', connected);
+      document.getElementById('connectionState').textContent = connected ? label : '未连接';
+      document.getElementById('connect').disabled = connected;
+      document.getElementById('disconnect').disabled = !connected;
+      document.getElementById('pause').disabled = !connected;
+      document.getElementById('command').disabled = !connected;
+      document.getElementById('send').disabled = !connected;
+    }
+    function classify(line) {
+      const match = line.match(/(?:^|\s)(FOLD_CTL|CLASSIC|FRICTION|SHOOT|UPPER|PITCH|FOLD|ET08|LOWER|HEAD|TUNE|IMU|SYS)\b/);
+      const tag = match ? match[1] : 'LOG';
+      return { tag, category:typeCategory[tag] || 'other' };
+    }
+    function fieldsOf(line) {
+      const fields = {};
+      for (const match of line.matchAll(/(?:^|\s)([A-Za-z][A-Za-z0-9_]*)=([^\s]+)/g)) fields[match[1]] = match[2];
+      return fields;
+    }
+    function compactFields(fields, count=6) {
+      return Object.entries(fields).slice(0,count).map(([key,value]) => `${key}=${value}`).join('  ');
+    }
+    function updateCard(suffix, record, value, detail) {
+      document.getElementById(`tag-${suffix}`).textContent = record.tag;
+      document.getElementById(`value-${suffix}`).textContent = value || record.line.slice(0,56);
+      document.getElementById(`detail-${suffix}`).textContent = detail || compactFields(record.fields);
+    }
+    function updateSummary(record) {
+      const f = record.fields;
+      if (record.category === 'classic') {
+        updateCard('classic', record, f.source || f.mode || f.online || f.branch, compactFields(f,5));
+        if (record.tag === 'HEAD' || record.tag === 'TUNE') updateCard('heading',record,f.heading || f.targetHeading || f.branch,compactFields(f));
+      } else if (record.category === 'gimbal') {
+        updateCard('gimbal',record,f.angle || f.measured || f.phase || f.online,compactFields(f));
+      } else if (record.category === 'shoot') {
+        updateCard('system',record,f.rpm || f.ready || f.enabled,compactFields(f));
+      } else if (record.tag === 'IMU' || record.tag === 'SYS') {
+        updateCard('system',record,f.rate_hz || f.rateHz || f.heap_free || f.freeHeap,compactFields(f));
+      }
+    }
+    function render() {
+      const view = state.lines.filter(item => (state.filter === 'all' || item.category === state.filter) && (!state.query || item.line.toLowerCase().includes(state.query))).slice(-1200);
+      const log = document.getElementById('log');
+      log.replaceChildren();
+      if (!view.length) {
+        const empty = document.createElement('div');
+        empty.className = 'empty';
+        empty.innerHTML = '<div><strong>连接下板 DAP 的 UART1</strong>数据会按行显示，可筛选、搜索和保存。</div>';
+        log.appendChild(empty);
+        return;
+      }
+      const fragment = document.createDocumentFragment();
+      for (const item of view) {
+        const row = document.createElement('div'); row.className = 'row';
+        const time = document.createElement('span'); time.className = 'time'; time.textContent = item.time;
+        const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = item.tag;
+        if (/fault=(?!0(?:\s|$))/.test(item.line)) tag.classList.add('error');
+        const message = document.createElement('span'); message.className = 'message'; message.textContent = item.line;
+        row.append(time,tag,message); fragment.appendChild(row);
+      }
+      log.appendChild(fragment);
+      log.scrollTop = log.scrollHeight;
+    }
+    function addLine(line) {
+      const clean=line.replace(/\0/g,'').trimEnd(); if (!clean) return;
+      const info=classify(clean);
+      const record={time:new Date().toLocaleTimeString('zh-CN',{hour12:false}),tag:info.tag,category:info.category,line:clean,fields:fieldsOf(clean)};
+      state.lines.push(record); if(state.lines.length>5000) state.lines.shift();
+      state.totalLines++;
+      document.getElementById('lineCount').textContent=`${state.totalLines} 行`;
+      document.getElementById('save').disabled=false;
+      updateSummary(record); if(!state.paused) render();
+    }
+    async function readSerial() {
+      let pending='';
+      try {
+        state.reader=state.port.readable.getReader(); state.reading=true;
+        while(state.reading) {
+          const {value,done}=await state.reader.read(); if(done) break;
+          state.byteCount+=value.byteLength;
+          document.getElementById('byteCount').textContent=`${state.byteCount.toLocaleString()} B`;
+          pending+=decoder.decode(value,{stream:true});
+          const lines=pending.split(/\r?\n/); pending=lines.pop() || ''; lines.forEach(addLine);
+        }
+        if(pending) addLine(pending);
+      } catch(error) { if(state.reading) toast(`串口读取失败：${error.message}`); }
+      finally { state.reading=false; if(state.reader){try{state.reader.releaseLock()}catch(_){} state.reader=null;} }
+    }
+    async function connect() {
+      if(!('serial' in navigator)){toast('此浏览器没有 Web Serial。请使用支持该功能的 Chrome 或 Edge。');return;}
+      try {
+        state.port=await navigator.serial.requestPort();
+        await state.port.open({baudRate:Number(document.getElementById('baud').value),dataBits:8,stopBits:1,parity:'none',flowControl:'none'});
+        const info=state.port.getInfo();
+        const name=info.usbVendorId ? `DAP · ${info.usbVendorId.toString(16)}:${(info.usbProductId||0).toString(16)}` : '串口已连接';
+        setConnected(true,name); toast('串口已连接'); readSerial();
+      } catch(error) { state.port=null; if(error.name!=='NotFoundError') toast(`连接失败：${error.message}`); }
+    }
+    async function disconnect() {
+      state.reading=false; if(state.reader){try{await state.reader.cancel()}catch(_){}}
+      if(state.port){try{await state.port.close()}catch(_){}}
+      state.port=null; setConnected(false); toast('串口已断开');
+    }
+    async function send(value=document.getElementById('command').value) {
+      if(!state.port?.writable || !value) return;
+      try {
+        const writer=state.port.writable.getWriter();
+        await writer.write(encoder.encode(value+document.getElementById('ending').value)); writer.releaseLock();
+        addLine(`TX  ${value}`); document.getElementById('command').value='';
+      } catch(error) { toast(`发送失败：${error.message}`); }
+    }
+    function download() {
+      const text=state.lines.map(row=>`${row.time}\t${row.line}`).join('\n');
+      const url=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
+      const link=document.createElement('a'); link.href=url; link.download=`rm-serial-${new Date().toISOString().replaceAll(':','-')}.log`; link.click(); URL.revokeObjectURL(url);
+    }
+    function clear() {
+      state.lines=[]; state.totalLines=0; state.byteCount=0;
+      document.getElementById('lineCount').textContent='0 行'; document.getElementById('byteCount').textContent='0 B'; document.getElementById('save').disabled=true;
+      for(const key of ['classic','heading','gimbal','system']){document.getElementById(`tag-${key}`).textContent='—';document.getElementById(`value-${key}`).textContent='等待数据';document.getElementById(`detail-${key}`).textContent='';}
+      render();
+    }
+    async function copyCommand(index) {
+      const pair=presets[document.getElementById('target').value];
+      try{await navigator.clipboard.writeText(pair[index]);toast(index?'烧录命令已复制':'编译命令已复制')}catch(_){toast('复制失败，请手动选择命令')}
+    }
+    function updateCommands(){document.getElementById('commands').textContent=presets[document.getElementById('target').value].join('\n\n')}
+
+    document.getElementById('connect').addEventListener('click',connect);
+    document.getElementById('disconnect').addEventListener('click',disconnect);
+    document.getElementById('send').addEventListener('click',()=>send());
+    document.getElementById('command').addEventListener('keydown',event=>{if(event.key==='Enter')send()});
+    document.querySelectorAll('.quick').forEach(button=>button.addEventListener('click',()=>send(button.dataset.value)));
+    document.getElementById('clear').addEventListener('click',clear);
+    document.getElementById('save').addEventListener('click',download);
+    document.getElementById('pause').addEventListener('click',event=>{state.paused=!state.paused;event.currentTarget.textContent=state.paused?'继续显示':'暂停显示';if(!state.paused)render()});
+    document.getElementById('search').addEventListener('input',event=>{state.query=event.target.value.toLowerCase();render()});
+    document.querySelectorAll('[data-filter]').forEach(button=>button.addEventListener('click',()=>{state.filter=button.dataset.filter;document.querySelectorAll('[data-filter]').forEach(item=>item.classList.toggle('active',item===button));render()}));
+    document.getElementById('target').addEventListener('change',updateCommands);
+    document.getElementById('copyBuild').addEventListener('click',()=>copyCommand(0));
+    document.getElementById('copyUpload').addEventListener('click',()=>copyCommand(1));
+    updateCommands();
+  </script>
+</body>
+</html>

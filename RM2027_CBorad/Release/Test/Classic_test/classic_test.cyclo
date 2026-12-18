@@ -1,6 +1,0 @@
-../Test/Classic_test/classic_test.c:108:14:StickFraction	3
-../Test/Classic_test/classic_test.c:241:26:SendGroup	4
-../Test/Classic_test/classic_test.c:147:19:Classic_TestInit	10
-../Test/Classic_test/classic_test.c:197:6:HAL_CAN_RxFifo0MsgPendingCallback	7
-../Test/Classic_test/classic_test.c:271:6:Classic_TestPoll	86
-../Test/Classic_test/classic_test.c:523:6:Classic_VofaPoll	6

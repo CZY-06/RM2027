@@ -11,7 +11,7 @@ static Lower_ControlTypeDef control;
 static uint32_t lastKeyTick, lastMouseTick, changeTick;
 static bool wheelRequest, upperOnline, upperRaised, upperFrictionReady;
 static bool cArmed, lastRaiseRequested;
-static uint8_t cPending;
+static uint8_t lastStableC = ET08_SWITCH_UNKNOWN;
 static uint8_t candidateC = ET08_SWITCH_UNKNOWN;
 static uint32_t cChangeTick;
 static float mouseYaw, mousePitch;
@@ -67,7 +67,7 @@ static void ReleaseControl(uint32_t now)
   control.Ready = false;
   LowerControl_CancelKey();
   cArmed = false;
-  cPending = 0U;
+  lastStableC = ET08_SWITCH_UNKNOWN;
   control.FeedCount = 0U;
   mouseReceiving = false;
   changeTick = now;
@@ -180,7 +180,7 @@ static void PollKeyboard(uint32_t now)
   }
 }
 
-/** @brief 每轮生成统一输入，吐球只在 C 档位发生有效变化时请求一次。 */
+/** @brief 每轮生成统一输入，运输请求只在 C 中/下档切入时触发一次。 */
 void LowerMode_Poll(const RemoteControlTest_InputTypeDef *input)
 {
   uint32_t now = HAL_GetTick();
@@ -231,20 +231,20 @@ void LowerMode_Poll(const RemoteControlTest_InputTypeDef *input)
     {
       control.Forward = input->Forward;
       control.Left = input->Left;
-      control.Turn = input->Turn;
+      control.Turn = 0.0f;
+      control.Spin = input->SB == 0U;
     }
     else
     {
       control.Forward = (control.Key == 'w') - (control.Key == 's');
       control.Left = (control.Key == 'a') - (control.Key == 'd');
       control.Turn = (control.Key == 'q') - (control.Key == 'e');
+      control.Spin = false;
     }
-    control.Spin = input->SB == 0U;
-    if (control.Spin) control.Turn = 1.0f;
   }
-  /* B 中位允许运输，B 上位保留小陀螺，键鼠模式撤销运输资格。 */
+  /* B 上、中位允许运输，键鼠模式撤销运输资格。 */
   bool shootAllowed = source == CONTROL_RADIO && active &&
-      LowerMode_Allows(LOWER_DISC) && input->SB == 1U &&
+      LowerMode_Allows(LOWER_DISC) && (input->SB == 0U || input->SB == 1U) &&
       control.RaiseRequested && control.Raised;
   control.FrictionRequested = shootAllowed;
   if (candidateC != input->SC)
@@ -257,38 +257,24 @@ void LowerMode_Poll(const RemoteControlTest_InputTypeDef *input)
   if (!feedAllowed)
   {
     cArmed = false;
-    cPending = 0U;
+    lastStableC = ET08_SWITCH_UNKNOWN;
     control.FeedCount = 0U;
   }
-  else if (stableC)
+  else if (stableC && !cArmed)
   {
-    if (input->SC == 2U)
+    /* 首次取得资格只建立档位基准，不将上电时已有档位当作请求。 */
+    lastStableC = input->SC;
+    cArmed = true;
+    control.FeedCount = 0U;
+  }
+  else if (stableC && input->SC != lastStableC)
+  {
+    lastStableC = input->SC;
+    control.FeedCount = 0U;
+    if (input->SC == 1U || input->SC == 2U)
     {
-      /* C 下位待命/确认：首次回到下位只取得资格，之后每次回下位确认一次。 */
-      if (!cArmed)
-      {
-        cArmed = true;
-        cPending = 0U;
-        control.FeedCount = 0U;
-      }
-      else if (cPending != 0U)
-      {
-        control.FeedCount = cPending;
-        control.FeedSequence++;
-        cPending = 0U;
-      }
-    }
-    else if (cArmed)
-    {
-      /* 经过中位或上位只更新待确认选择；上位一旦稳定识别即锁定 4 球。 */
-      if (input->SC == 0U)
-      {
-        cPending = 4U;
-      }
-      else if (cPending != 4U)
-      {
-        cPending = 1U;
-      }
+      control.FeedCount = 1U;
+      control.FeedSequence++;
     }
   }
 }

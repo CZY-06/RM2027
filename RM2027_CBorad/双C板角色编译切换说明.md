@@ -9,7 +9,7 @@
 | 下 C 板 | `RM2027_ROLE_LOWER = 1U` | CAN2 上的四轮 M3508（ID 1～4）、运输拨盘 M2006（ID 5）、Yaw J4310（ID/Master ID 6） | 接收遥控及键盘鼠标，执行底盘与 Yaw，生成上板控制意图。定量拨盘动作尚待标定，正式应用保持拨盘零电流 |
 | 上 C 板 | `RM2027_ROLE_UPPER = 2U` | CAN2 上的折叠 J4310（1/1）、俯仰 J4310（2/2）、右摩擦轮 M3508（ID 3）、左摩擦轮 M3508（ID 4） | 接收 CAN1 意图、发送心跳并输出 UART1 状态。电机运动执行待测试与标定 |
 
-CAN1 用于两板互连。双板通信已实现周期控制意图、心跳和 100 ms 超时归零，实物链路仍待验证。[通信接口速查表](TWO_Borad_Connect/TWO_Borad_Connect接口速查表.md)
+CAN1 用于两板互连。双板通信已实现周期控制意图、心跳和 100 ms 超时归零，实物链路仍待验证。[通信接口速查表](TWO_Borad_Connect/双C板CAN1通信接口与超时说明.md)
 
 ## PlatformIO 选择方式
 
@@ -29,7 +29,7 @@ CAN1 用于两板互连。双板通信已实现周期控制意图、心跳和 10
 pio run -e cboard_lower -e cboard_upper
 ```
 
-当前 `default_envs = cboard_lower`，所以 `pio run` 和 `pio run -t upload` 默认处理下板。上传前核对日志中的环境名，并确认电脑只连接目标板的 DAP。两只 DAP 同时连接且要更新联调固件时，可用按序列号选择探针的[双 DAP 快捷入口](Flashing_Methods/Dual_DAP/README.md)。
+当前 `default_envs = cboard_lower`，所以 `pio run` 和 `pio run -t upload` 默认处理下板。上传前核对日志中的环境名，并确认电脑只连接目标板的 DAP。两只 DAP 同时连接且要更新联调固件时，可用按序列号选择探针的[双 DAP 快捷入口](Flashing_Methods/Dual_DAP/双DAP按序列号烧录说明.md)。
 
 ## STM32CubeIDE 选择方式
 
@@ -58,18 +58,18 @@ pio run -e cboard_lower -e cboard_upper
 
 ## 当前云台限位读取
 
-上板正式固件和云台观察测试使用不同的配置入口。当前优先测试折叠与俯仰位置，测试文件保存在 `Test/Gimbal_Test/`。
+上板正式固件和云台观察测试使用不同的配置入口。当前优先测试折叠与俯仰位置，测试文件保存在 `Test/Gimbal/`。
 
 从 C 板工程根目录执行：
 
 ```bash
-pio run -c Test/Gimbal_Test/platformio.ini -e cboard_upper
-pio run -c Test/Gimbal_Test/platformio.ini -e cboard_upper -t upload
+pio run -c Test/Gimbal/platformio.ini -e cboard_upper
+pio run -c Test/Gimbal/platformio.ini -e cboard_upper -t upload
 ```
 
 这个配置额外定义 `RM2027_FOLD_OBSERVE_TEST`，编入 `Gimbal_Observe.c`。测试保持两台达妙电机失能，查询 PMAX 并报告手动移动的范围。上板仅查询云台 CAN2 并发送失能，通过 CAN1 回传位置；下板使用同一测试配置的 `cboard_lower` 接收并从 UART1 输出，其他电机运动控制不启动。
 
-同样显示 `cboard_upper` 时，必须同时核对有没有 `-c Test/Gimbal_Test/platformio.ini`，它决定此次构建是否包含限位观察。恢复正式上板固件时，使用根目录配置的 `pio run -e cboard_upper -t upload`。[限位读取操作与字段说明](Test/Gimbal_Test/云台限位读取接口速查表.md)
+同样显示 `cboard_upper` 时，必须同时核对有没有 `-c Test/Gimbal/platformio.ini`，它决定此次构建是否包含限位观察。恢复正式上板固件时，使用根目录配置的 `pio run -e cboard_upper -t upload`。[限位读取操作与字段说明](Test/Gimbal/云台测试入口与接口调试指南.md)
 
 ## 下板运行时选择
 
@@ -82,7 +82,7 @@ pio run -c Test/Gimbal_Test/platformio.ini -e cboard_upper -t upload
 | `G` | Yaw 单测 |
 | `D` | Shoot 单测 |
 
-这些字符不能替代物理 A 拨杆选择控制来源，也不会改变板卡角色或补全待实现的动作。当前规则是物理 A 上位选择遥控、下位选择键盘鼠标，`!` 急停、`x` 释放。新俯仰、摩擦轮和定量吐球仍受实际升起状态、转速就绪及标定进度约束。[远程控制完整说明](Applacation/Remote_Control/远程控制接口速查表.md)
+这些字符不能替代物理 A 拨杆选择控制来源，也不会改变板卡角色或补全待实现的动作。当前规则是物理 A 上位选择遥控、下位选择键盘鼠标，`!` 急停、`x` 释放。新俯仰、摩擦轮和定量吐球仍受实际升起状态、转速就绪及标定进度约束。[远程控制完整说明](Applacation/Remote_Control/遥控仲裁规则与接口说明.md)
 
 ## 入口和代码位置
 
